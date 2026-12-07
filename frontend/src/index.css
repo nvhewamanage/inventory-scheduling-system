@@ -1,0 +1,76 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  /* neutral ink (primary actions, headings) */
+  --color-ink-950: #0f0f10;
+  --color-ink-900: #18181b;
+  --color-ink-800: #27272a;
+  --color-ink-700: #3f3f46;
+  --color-ink-600: #52525b;
+
+  /* accent: warm orange */
+  --color-brand-50: #fff6ed;
+  --color-brand-100: #ffead5;
+  --color-brand-200: #fed1aa;
+  --color-brand-300: #fdb074;
+  --color-brand-400: #fb8c3c;
+  --color-brand-500: #f97316;
+  --color-brand-600: #ea640c;
+  --color-brand-700: #c2500c;
+  --color-brand-800: #9a4112;
+
+  --color-flame-400: #fb923c;
+  --color-flame-500: #f97316;
+  --color-flame-600: #ea580c;
+
+  /* chart roles (validated reference palette: orange + blue adjacent pair) */
+  --color-series-1: #f47230;
+  --color-series-2: #257de0;
+  --color-status-good: #0aac23;
+  --color-status-warning: #fbb315;
+  --color-status-serious: #f18a59;
+  --color-status-critical: #dc3c3d;
+
+  /* surfaces */
+  --color-canvas: #ffffff;   /* main workspace */
+  --color-panel: #f6f6f7;    /* sidebar, grouped cards */
+  --color-line: #ebebed;
+}
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; }
+  body { @apply bg-[#e9e9eb] text-zinc-900; font-feature-settings: 'cv11', 'ss01'; }
+  ::selection { background: var(--color-brand-200); }
+  :focus-visible { outline: 2px solid var(--color-brand-400); outline-offset: 2px; }
+  input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input::-ms-reveal, input::-ms-clear { display: none; } /* we provide our own show/hide button */
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-panel; }
+  .tile { @apply rounded-2xl border border-line bg-white; }
+  .tbl { @apply w-full bg-white text-left text-sm; }
+  .tbl thead th { @apply sticky top-0 z-10 whitespace-nowrap border-b border-line bg-[#fafafa] px-4 py-3 text-[12.5px] font-medium text-zinc-500; }
+  .tbl tbody td { @apply border-b border-zinc-100 px-4 py-3 align-middle text-zinc-800; }
+  .tbl tbody tr:last-child td { @apply border-b-0; }
+  .tbl tbody tr:hover td { @apply bg-zinc-50/80; }
+  .tbl tbody tr.selected td { @apply bg-brand-50/70; }
+  .num { @apply text-right whitespace-nowrap tabular-nums; }
+  .mono { @apply font-mono text-[12.5px] whitespace-nowrap; }
+  .label { @apply mb-1.5 block text-[13px] font-medium text-zinc-700; }
+  .input { @apply block h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-900 shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition outline-none placeholder:text-zinc-400 focus:border-zinc-400 focus:ring-3 focus:ring-zinc-100 disabled:bg-zinc-50 disabled:text-zinc-500; }
+  textarea.input { @apply h-auto py-2; }
+  .scroll-thin { scrollbar-width: thin; scrollbar-color: #d4d4d8 transparent; }
+  .icon-btn { @apply relative grid size-9 place-items-center rounded-lg border border-line bg-white text-zinc-600 shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition hover:bg-zinc-50 hover:text-zinc-900; }
+}
+
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.animate-in { animation: fade-in 0.18s ease-out; }
+
+@media print {
+  aside, header, .no-print { display: none !important; }
+  main { padding: 0 !important; }
+}
