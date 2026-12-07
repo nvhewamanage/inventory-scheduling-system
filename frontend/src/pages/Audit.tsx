@@ -27,7 +27,7 @@ export default function Audit() {
   const { data, isLoading } = useQuery({ queryKey: ['audit', q, action, username, entityType, from, to, page], queryFn: () => api.get<any>(`/audit${qs({ q, action, username, entityType, from, to, page, pageSize: 50 })}`), placeholderData: (p) => p });
   return (
     <>
-      <PageHeader eyebrow="Insights" title="Audit trail" description="A permanent record of user, administrative and inventory activity. Filter by person, area, action or date. Entries cannot be edited or deleted." />
+      <PageHeader eyebrow="Insights" title="Audit trail"/>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <SearchInput className="w-64" value={q} onChange={setQ} placeholder="Search activity" />
         <Select className="w-auto" value={username} onChange={(e) => setUsername(e.target.value)}>

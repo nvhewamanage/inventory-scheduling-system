@@ -17,7 +17,7 @@ export default function Assignments() {
   const pending = recounts.data?.filter((r) => r.status === 'PENDING').length ?? 0;
   return (
     <>
-      <PageHeader eyebrow="Operations" title="Assignments & recounts" description="Counter work across every stock count: schedules, deadlines, progress and recount requests. Create or change assignments from the stock count itself." />
+      <PageHeader eyebrow="Operations" title="Assignments & recounts"  />
       <Tabs<Tab> value={tab} onChange={(t) => setParams({ tab: t })} tabs={[
         { key: 'assignments', label: 'Assignments' },
         { key: 'recounts', label: 'Recounts', count: pending },

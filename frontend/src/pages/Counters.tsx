@@ -20,7 +20,6 @@ export default function Counters() {
   return (
     <>
       <PageHeader eyebrow="Administration" title="Temporary Counters"
-        description="Counter logins are temporary, need no email address, and expire automatically. Their assignments, counts and activity stay in the record after expiry."
         actions={can('counter.issue') && <Button icon={<UserPlus className="size-4" />} onClick={() => setIssue(true)}>Issue Counter login</Button>} />
       <Tabs value={tab} onChange={(t) => setParams({ tab: t })} tabs={[{ key: 'counters', label: 'Counters' }, { key: 'resets', label: 'Password resets', count: pending }]} />
       {tab === 'counters' ? <CounterList /> : <Resets rows={resets.data} loading={resets.isLoading} />}

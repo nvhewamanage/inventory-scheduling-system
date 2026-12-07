@@ -17,8 +17,7 @@ export default function Approvals() {
 
   return (
     <>
-      <PageHeader eyebrow="Operations" title="Stock adjustment approvals"
-        description="Finance proposes an official adjustment after counting and review. Approving updates the book balance; rejecting returns the discrepancy to Finance." />
+      <PageHeader eyebrow="Operations" title="Stock adjustment approvals"/>
       <Segmented className="mb-4" value={tab} onChange={setTab} options={[{ key: 'PENDING' as const, label: 'Awaiting decision' }, { key: '' as const, label: 'History' }]} />
       {isLoading ? <Loading /> : !data?.length ? <Card><Empty icon={<Stamp className="size-5" />} title={tab ? 'Nothing awaiting your decision' : 'No approvals yet'} /></Card> : tab === 'PENDING' ? (
         <div className="grid gap-4 lg:grid-cols-2">
