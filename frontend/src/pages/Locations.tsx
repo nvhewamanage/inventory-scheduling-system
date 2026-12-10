@@ -23,7 +23,7 @@ export default function Locations() {
 
   return (
     <>
-      <PageHeader eyebrow="Administration" title="Organization"
+      <PageHeader eyebrow="Organisation" title="Branches & stores"
         description="Branches, plants and depots together with their stores. New depots can be onboarded at any time."
         actions={<>
           <Button variant="secondary" icon={<Warehouse className="size-4" />} onClick={() => setStore({})}>Add store</Button>

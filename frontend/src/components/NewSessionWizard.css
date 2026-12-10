@@ -1,0 +1,68 @@
+@reference "../index.css";
+
+/* New stock count wizard and the shared schedule/accountant picker. */
+@layer components {
+  .wizard-sections { @apply space-y-6; }
+  .wizard-heading { @apply mb-2 text-sm font-semibold text-zinc-900; }
+  .wizard-heading-row { @apply mb-2 flex items-baseline justify-between gap-3; }
+  .wizard-heading-row .wizard-heading { @apply mb-0; }
+  .wizard-caption { @apply text-[12.5px] text-zinc-500; }
+  .wizard-note { @apply mt-2 text-[12.5px] text-zinc-500; }
+  .wizard-gap { @apply mt-3; }
+
+  .pick-grid { @apply grid gap-2 sm:grid-cols-2; }
+  .pick-grid.is-wide { @apply lg:grid-cols-3; }
+  .field-pair { @apply grid gap-3 sm:grid-cols-2; }
+  .field-pair.is-spaced { @apply mt-3; }
+  .field-pair.is-md { @apply sm:grid-cols-1 md:grid-cols-2; }
+
+  /* Selectable card: dark outline when chosen */
+  .pick-card { @apply flex items-start gap-3 rounded-xl border border-line bg-white p-3.5 text-left transition hover:border-zinc-300 disabled:opacity-50; }
+  .pick-card.is-on { @apply border-ink-900 ring-1 ring-ink-900 hover:border-ink-900; }
+  .pick-card.is-stacked { @apply block; }
+  .pick-card-icon { @apply mt-0.5 text-zinc-400; }
+  .pick-card.is-on .pick-card-icon { @apply text-zinc-900; }
+  .pick-card-text { @apply min-w-0; }
+  .pick-card-text.is-grow { @apply flex-1; }
+  .pick-card-title { @apply block text-sm font-medium; }
+  .pick-card-title-row { @apply flex items-center gap-2; }
+  .accountant-name { @apply truncate text-sm font-medium; }
+  .pick-card-meta { @apply block text-[12.5px] text-zinc-500; }
+  .pick-card-check { @apply mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border border-zinc-300; }
+  .pick-card.is-on .pick-card-check { @apply border-ink-900 bg-ink-900 text-white; }
+  .pick-card-initials { @apply grid size-9 shrink-0 place-items-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-600; }
+  .pick-card.is-on .pick-card-initials { @apply bg-ink-900 text-white; }
+
+  .location-head { @apply flex items-center justify-between gap-2; }
+  .location-name { @apply mt-1 truncate text-sm text-zinc-700; }
+  .location-meta { @apply mt-1 text-[12px] text-zinc-500; }
+  .store-icon { @apply size-4 text-zinc-400; }
+  .store-name { @apply truncate text-sm text-zinc-700; }
+  .store-meta { @apply mt-0.5 block text-[12px] text-zinc-500; }
+  .store-total { @apply mt-3 flex items-center gap-2 rounded-xl bg-zinc-50 px-3.5 py-2.5 text-[13px] text-zinc-700; }
+  .store-total-icon { @apply size-4 text-zinc-400; }
+
+  .accountant-plan { @apply mt-1.5 flex flex-col gap-0.5 border-t border-zinc-100 pt-1.5; }
+  .accountant-plan-row { @apply text-[11.5px] text-zinc-500; }
+
+  /* Step indicator */
+  .wizard-steps { @apply mb-6 grid grid-cols-2 gap-2 sm:grid-cols-5; }
+  .wizard-step { @apply flex w-full items-center gap-2.5 rounded-xl border border-line bg-zinc-50 px-3 py-2.5 text-left text-[13px] text-zinc-400 transition; }
+  .wizard-step.is-done { @apply bg-white text-zinc-700 hover:border-zinc-300; }
+  .wizard-step.is-current { @apply border-ink-900 bg-white font-medium text-zinc-900; }
+  .wizard-step-number { @apply grid size-6 shrink-0 place-items-center rounded-full bg-zinc-200 text-[11px] font-semibold text-zinc-500; }
+  .wizard-step.is-done .wizard-step-number { @apply bg-emerald-600 text-white; }
+  .wizard-step.is-current .wizard-step-number { @apply bg-ink-900 text-white; }
+
+  /* Review step */
+  .wizard-review { @apply grid gap-4 md:grid-cols-2; }
+  .wizard-ready { @apply flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-[13px] text-emerald-900; }
+  .wizard-ready-icon { @apply mt-0.5 size-4 shrink-0; }
+  .summary { @apply p-4; }
+  .summary-head { @apply mb-3 flex items-center justify-between; }
+  .summary-title { @apply flex items-center gap-2 text-sm font-semibold; }
+  .summary-edit { @apply text-[13px] font-medium text-zinc-500 hover:text-zinc-900; }
+  .summary-list { @apply grid grid-cols-[130px_1fr] gap-y-1.5 text-[13px]; }
+  .summary-list dt { @apply text-zinc-500; }
+  .summary-list dd { @apply text-zinc-900; }
+}

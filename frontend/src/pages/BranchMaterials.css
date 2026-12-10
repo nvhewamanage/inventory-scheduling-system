@@ -1,0 +1,90 @@
+@reference "../index.css";
+
+/* Material list: branch cards, then store cards, then the store's sheet in a window. */
+@layer components {
+  /* Breadcrumb */
+  .bm-crumbs { @apply mb-4 flex items-center gap-1.5 text-[13.5px]; }
+  .bm-crumb { @apply rounded-md px-1.5 py-0.5 font-medium text-brand-600 hover:bg-brand-50; }
+  .bm-crumb.is-current { @apply text-zinc-900 hover:bg-transparent; }
+  .bm-crumb-sep { @apply size-4 text-zinc-400; }
+
+  /* Branch and store cards */
+  .bm-grid { @apply grid gap-3 sm:grid-cols-2 xl:grid-cols-3; }
+  .bm-card { @apply flex items-start gap-3.5 rounded-2xl border border-line bg-white p-4 text-left transition hover:border-brand-300 hover:shadow-[0_4px_14px_-6px_rgba(218,37,28,0.25)]; }
+  /* store: card plus its action buttons */
+  .bm-store { @apply flex flex-col overflow-hidden rounded-2xl border border-line bg-white transition hover:border-brand-300; }
+  .bm-card.is-store-card { @apply flex-1 rounded-none border-0 hover:shadow-none disabled:cursor-default; }
+  .bm-store-actions { @apply flex items-center gap-2 border-t border-line bg-zinc-50/60 px-4 py-2.5; }
+  .bm-card-icon { @apply grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600; }
+  .bm-card-icon.is-store { @apply bg-[#e8f3ec] text-[#217346]; }
+  .bm-card-body { @apply flex min-w-0 flex-1 flex-col gap-0.5; }
+  .bm-card-code { @apply font-mono text-[12px] font-semibold text-zinc-500; }
+  .bm-card-title { @apply truncate text-[15px] font-semibold text-zinc-900; }
+  .bm-card-meta { @apply text-[12.5px] text-zinc-500; }
+  .bm-card-go { @apply mt-3 size-5 shrink-0 text-zinc-300; }
+  .bm-card:hover .bm-card-go { @apply text-brand-500; }
+  .bm-card-status { @apply mt-2 flex flex-wrap gap-1.5; }
+  .bm-tag { @apply rounded-md bg-zinc-100 px-1.5 py-0.5 text-[11.5px] font-medium text-zinc-600; }
+  .bm-tag.is-updated { @apply bg-emerald-50 text-emerald-700; }
+  .bm-tag.is-checked { @apply bg-blue-50 text-blue-700; }
+  .bm-tag.is-progress { @apply bg-amber-50 text-amber-700; }
+  .bm-progress { @apply mt-2.5 block h-1.5 w-full overflow-hidden rounded-full bg-zinc-100; }
+  .bm-progress-fill { @apply block h-full rounded-full bg-emerald-500; }
+
+  /* Spreadsheet window (looks like Excel) */
+  .xl-window { @apply overflow-hidden rounded-lg border border-zinc-300 bg-white; font-family: Aptos, Calibri, 'Segoe UI', sans-serif; }
+  .xl-toolbar { @apply flex flex-wrap items-center gap-3 border-b border-zinc-300 bg-[#217346] px-3 py-2 text-white; }
+  .xl-file { @apply flex items-center gap-2 text-[13.5px] font-semibold; }
+  .xl-file-icon { @apply size-4; }
+  .xl-find { @apply relative ml-auto w-full max-w-[380px]; }
+  .xl-find-icon { @apply pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-zinc-400; }
+  .xl-find input { @apply h-8 w-full rounded-md border-0 bg-white pr-2 pl-8 text-[13px] text-zinc-900 outline-none placeholder:text-zinc-400; }
+
+  .xl-formula { @apply flex items-center border-b border-zinc-300 bg-white text-[13px]; }
+  .xl-namebox { @apply w-20 shrink-0 border-r border-zinc-300 px-2 py-1 text-center font-medium text-zinc-700; }
+  .xl-fx { @apply border-r border-zinc-300 px-3 py-1 text-zinc-400 italic; }
+  .xl-formula-value { @apply min-w-0 flex-1 truncate px-2 py-1 text-zinc-900; }
+
+  .xl-grid { @apply relative max-h-[58vh] overflow-auto bg-white outline-none; }
+  .xl-table { @apply border-separate border-spacing-0 text-[13.5px] text-black; table-layout: fixed; width: 1238px; } /* = sum of the column widths below */
+  .xl-table th, .xl-table td { @apply h-6 border-r border-b border-[#e1e1e1] px-1.5 leading-6 whitespace-nowrap; overflow: hidden; text-overflow: clip; }
+
+  /* column letters and row numbers, frozen like Excel's headings */
+  .xl-corner { @apply sticky top-0 left-0 z-30 bg-[#f3f3f3]; }
+  .xl-letter { @apply sticky top-0 z-20 bg-[#f3f3f3] text-center text-[12.5px] font-normal text-zinc-600; }
+  .xl-letter.is-active { @apply border-b-2 border-b-[#217346] bg-[#d2e8da] font-semibold text-[#185c37]; }
+  .xl-rownum { @apply sticky left-0 z-10 bg-[#f3f3f3] text-center text-[12.5px] font-normal text-zinc-600; }
+  .xl-rownum.is-active { @apply border-r-2 border-r-[#217346] bg-[#d2e8da] font-semibold text-[#185c37]; }
+
+  /* row 1: the sheet's own header row (bold, underlined, frozen under the letters) */
+  .xl-header-row td { @apply sticky top-6 z-10 border-b-black bg-white text-center font-bold; }
+  .xl-header-row th { @apply top-6 z-20; }
+
+  .xl-table td.is-number { @apply text-right; }
+  .xl-table td.is-text { @apply text-left; }
+  .xl-table td.is-short { @apply text-red-600; }
+  .xl-table td { @apply cursor-cell; }
+  .xl-table td.is-selected { @apply outline-2 -outline-offset-2 outline-[#217346]; }
+
+  /* column widths close to the CPSTL sheet */
+  .xl-col-rownum { width: 44px; }
+  .xl-col-serNo { width: 46px; }
+  .xl-col-matCode { width: 128px; }
+  .xl-col-description { width: 340px; }
+  .xl-col-unit { width: 48px; }
+  .xl-col-plant { width: 52px; }
+  .xl-col-sloc { width: 52px; }
+  .xl-col-rackBin { width: 100px; }
+  .xl-col-bookBalance { width: 108px; }
+  .xl-col-unitPrice { width: 92px; }
+  .xl-col-count1, .xl-col-count2 { width: 84px; }
+  .xl-col-short { width: 60px; }
+
+  .xl-empty { @apply px-6 py-12 text-center text-sm text-zinc-500; }
+
+  .xl-status { @apply flex flex-wrap items-center gap-4 border-t border-zinc-300 bg-[#f3f3f3] pr-3 text-[12.5px] text-zinc-600; }
+  .xl-tab { @apply border-b-2 border-[#217346] bg-white px-4 py-1.5 font-semibold text-[#217346]; }
+  .xl-status-text { @apply tabular-nums; }
+  .xl-pages { @apply ml-auto flex items-center gap-3 tabular-nums; }
+  .xl-pages button { @apply rounded px-2 py-0.5 font-medium text-[#185c37] hover:bg-white disabled:text-zinc-400 disabled:hover:bg-transparent; }
+}

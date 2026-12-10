@@ -1,0 +1,52 @@
+@reference "../index.css";
+
+/* Reports: the list of reports, and the window that shows one with its filters. */
+@layer components {
+  /* Index */
+  .rep-index { @apply max-w-5xl overflow-hidden rounded-xl border border-line bg-white; }
+  .rep-section + .rep-section { @apply border-t border-line; }
+  .rep-section-title { @apply border-b border-line bg-zinc-50 px-4 py-2 text-[12.5px] font-semibold text-zinc-600; }
+  .rep-row { @apply flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4; }
+  .rep-row + .rep-row { @apply border-t border-zinc-100; }
+  .rep-row:hover { @apply bg-zinc-50/60; }
+  .rep-row-main { @apply flex min-w-0 flex-1 flex-col text-left; }
+  .rep-row-title { @apply text-[14px] font-medium text-zinc-900; }
+  .rep-row-main:hover .rep-row-title { @apply text-brand-700 underline underline-offset-2; }
+  .rep-row-text { @apply text-[13px] text-zinc-500; }
+  .rep-row-actions { @apply flex shrink-0 items-center gap-3; }
+  .rep-link { @apply text-[13px] font-medium text-zinc-600 hover:text-brand-700 hover:underline disabled:cursor-default disabled:opacity-50 disabled:no-underline; }
+
+  /* Report window: labelled filters */
+  .rep-toolbar { @apply mb-3 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-zinc-50 p-3; }
+  .rep-tool-search { @apply w-full sm:w-64; }
+  .rep-tool { @apply w-[calc(50%-0.375rem)] min-w-0 sm:w-auto sm:min-w-[170px] sm:max-w-[280px]; }
+  .rep-tool-date { @apply w-[calc(50%-0.375rem)] sm:w-40; }
+  .rep-clear { @apply pb-2.5 text-[13px] font-medium text-brand-700 hover:underline; }
+
+  /* Summary line */
+  .rep-summary { @apply mb-2 flex flex-wrap items-baseline gap-x-5 gap-y-1 px-1 text-[13px] text-zinc-600; }
+  .rep-summary b { @apply font-semibold text-zinc-900 tabular-nums; }
+  .rep-summary-hint { @apply text-[12.5px] text-zinc-400 sm:ml-auto; }
+
+  /* Table, with an optional details panel beside it */
+  .rep-body { @apply flex flex-col gap-3 lg:flex-row; }
+  .rep-results { @apply min-w-0 flex-1 overflow-hidden rounded-xl border border-line; }
+  .rep-table-wrap { @apply max-h-[calc(100vh-25rem)] min-h-[240px] overflow-auto; }
+  .rep-table td { @apply whitespace-nowrap; }
+  .rep-table thead th { @apply p-0; }
+  .rep-sort { @apply inline-flex w-full items-center gap-1 px-4 py-3 text-left font-medium hover:text-zinc-900; }
+  .rep-table th.num .rep-sort { @apply justify-end; }
+  .rep-sort.is-active { @apply text-brand-700; }
+  .rep-tr { @apply cursor-pointer; }
+  .rep-wide { @apply max-w-[300px] truncate; }
+  .rep-blank { @apply text-zinc-300; }
+  .rep-negative { @apply text-red-700; }
+  .rep-more { @apply border-t border-line px-4 py-2.5 text-[12.5px] text-zinc-500; }
+
+  .rep-detail { @apply flex max-h-[calc(100vh-25rem)] min-h-[240px] w-full shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-white lg:w-80; }
+  .rep-detail-head { @apply flex items-center justify-between border-b border-line bg-zinc-50 py-1.5 pr-1.5 pl-4 text-[13px] font-semibold text-zinc-700; }
+  .rep-detail-list { @apply flex-1 overflow-y-auto px-4 py-1; }
+  .rep-detail-item { @apply border-b border-zinc-100 py-2 last:border-b-0; }
+  .rep-detail-item dt { @apply text-[12px] text-zinc-500; }
+  .rep-detail-item dd { @apply text-[13.5px] break-words text-zinc-900; }
+}

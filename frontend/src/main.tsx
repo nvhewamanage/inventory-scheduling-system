@@ -1,3 +1,4 @@
+import './index.css'; // has to load before the component stylesheets
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -5,7 +6,6 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell, NotFound } from './components/Layout';
 import { Loading, ToastProvider } from './components/ui';
 import { AuthProvider, useAuth } from './lib/auth';
-import './index.css';
 import Approvals from './pages/Approvals';
 import Assignments from './pages/Assignments';
 import Audit from './pages/Audit';
@@ -21,6 +21,7 @@ import Security from './pages/Security';
 import Login from './pages/Login';
 import { ChangePasswordModal } from './pages/Profile';
 import Reports from './pages/Reports';
+import Roles from './pages/Roles';
 import ReviewQueue from './pages/ReviewQueue';
 import SessionDetail from './pages/SessionDetail';
 import Sessions from './pages/Sessions';
@@ -76,6 +77,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="audit" element={<Gate perm={['audit.view']}><Audit /></Gate>} />
                 <Route path="locations" element={<Gate perm={['location.manage']}><Locations /></Gate>} />
                 <Route path="security" element={<Gate perm={['user.manage']}><Security /></Gate>} />
+                <Route path="roles" element={<Gate perm={['role.manage', 'user.manage']}><Roles /></Gate>} />
                 <Route path="notifications" element={<Notifications />} />
                 <Route path="settings" element={<Gate perm={['config.manage']}><Settings /></Gate>} />
                 <Route path="*" element={<NotFound />} />

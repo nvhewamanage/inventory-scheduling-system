@@ -1,8 +1,8 @@
 /**
- * Demo data: 3 plants + 1 onboarding depot, 5 stores, ~560 stock records,
- * staff for every role, temporary Counters, and three sessions in different
- * stages (closed / in progress / draft). The workflow is driven through the
- * real service layer so every rule and audit entry is exercised.
+ * Demo data: 3 plants, 1 depot still being set up, 5 stores, about 560 stock records,
+ * staff for every role, some temporary Counters, and three stock counts (one closed,
+ * one in progress, one draft). The counts are created through the real workflow code,
+ * so the rules and the activity log get exercised along the way.
  *
  *   npm run db:reset   (schema + seed)
  */
@@ -15,7 +15,7 @@ import { runSchedulerTick } from '../services/scheduler';
 const STAFF_PASSWORD = 'Cpstl@2026';
 const COUNTER_PASSWORD = 'Count@2026';
 
-// deterministic pseudo-random so every reset produces the same data
+// fixed-seed random numbers, so every reset gives the same data
 let seed = 20261206;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
 const pick = <T>(a: T[]) => a[Math.floor(rnd() * a.length)];
@@ -134,8 +134,8 @@ async function main() {
   const staff: [string, string, string, string, string[]][] = [
     ['head', 'Ananda Wijesinghe', 'HEAD', 'Head of Finance & Systems', []],
     ['fm.dilani', 'Dilani Wickramasinghe', 'FINANCE_MANAGER', 'Finance Manager', []],
-    ['acc.kasun', 'Kasun Mendis', 'ACCOUNTANT', 'Accountant', []],
-    ['acc.tharushi', 'Tharushi Perera', 'ACCOUNTANT', 'Accountant', []],
+    ['acc.kasun', 'Kasun Mendis', 'ACCOUNTANT', 'Accountant', ['3021', '3045']],
+    ['acc.tharushi', 'Tharushi Perera', 'ACCOUNTANT', 'Accountant', ['3045', '3050']],
     ['bm.nimali', 'Nimali Fernando', 'BRANCH_MANAGER', 'Branch Manager – Plant 3021', ['3021']],
     ['bm.ruwan', 'Ruwan Jayasuriya', 'BRANCH_MANAGER', 'Branch Manager – Plant 3045', ['3045']],
     ['bm.chaminda', 'Chaminda Silva', 'BRANCH_MANAGER', 'Branch Manager – Plant 3050', ['3050']],
@@ -162,7 +162,7 @@ async function main() {
       [uid[username], Math.round(hours * 60), uid['fm.dilani']],
     );
   }
-  // an expired counter from an earlier count — history must stay visible
+  // a Counter whose login has already expired; their history should still show
   uid.counter_old = (await exec(
     `INSERT INTO users (role_id, username, full_name, password_hash, is_temporary, status, created_by) VALUES (?, 'counter_x01', 'Former Counter', ?, 1, 'EXPIRED', ?)`,
     [await role('COUNTER'), counterHash, uid['fm.dilani']],
@@ -195,7 +195,7 @@ async function main() {
     if (upto === undefined) return wf.submitAssignment(c, assignmentId);
   }
 
-  // ---------------------------------------------------------- Session A: Plant 3045 REVN — completed & closed
+  // ---------------------------------------------------------- Session A: Plant 3045 REVN, finished and closed
   const sA = await wf.createSession(fm, { name: 'Quarterly count – Revenue Store', locationId: locs['3045'], storeIds: [stores['3045/REVN']], notes: 'Q3 quarterly verification.' });
   await wf.addSessionItems(acc, sA.sessionId, await recordsOf('3045/REVN', 80));
   const aItems = await itemsOf(sA.sessionId);
@@ -215,7 +215,7 @@ async function main() {
   await wf.decideApproval(bmRuwan, appr[1].approval_id, 'APPROVED', 'Confirmed with maintenance supervisor.');
   await wf.closeSession(fm, sA.sessionId);
 
-  // ---------------------------------------------------------- Session B: Plant 3021 HARD — in progress
+  // ---------------------------------------------------------- Session B: Plant 3021 HARD, still in progress
   const sB = await wf.createSession(fm, { name: 'Year-end count – Hardware Store', locationId: locs['3021'], storeIds: [stores['3021/HARD']], notes: 'Year-end 2026 full count. Rack & Bin order must be followed.' });
   await wf.addSessionItems(acc, sB.sessionId, await recordsOf('3021/HARD', 180));
   const bItems = await itemsOf(sB.sessionId);
@@ -239,7 +239,7 @@ async function main() {
   await wf.resolveDiscrepancy(acc, discB[3].discrepancy_id, { resolution: 'PROPOSE_ADJUSTMENT', note: 'Recount not possible – items consumed in emergency repair (WO-5531).' });
   // discB[4], discB[5] remain OPEN
 
-  // ---------------------------------------------------------- Session C: Plant 3050 — draft
+  // ---------------------------------------------------------- Session C: Plant 3050, draft
   const sC = await wf.createSession(acc2, { name: 'Spot check – General Store', locationId: locs['3050'], storeIds: [stores['3050/GENL']], notes: 'Random spot check requested by audit.' });
   await wf.addSessionItems(acc2, sC.sessionId, await recordsOf('3050/GENL', 40));
 

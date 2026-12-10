@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { exec, inList, one, q, tx } from '../db/pool';
+import { exec, inList, one, q, tx, type Db } from '../db/pool';
 import { requirePerm } from '../middleware/auth';
 import { audit, notify, usersWithPermission } from '../utils/audit';
 import { getConfig } from '../utils/config';
@@ -10,12 +10,17 @@ import { badRequest, conflict, forbidden, notFound, parse, str } from '../utils/
 
 const r = Router();
 
-/** Readable temporary password, e.g. "Hq7k-Pm4w". No ambiguous characters. */
-export function tempPassword() {
-  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-  const pick = (n: number) => Array.from(crypto.randomBytes(n), (b) => a[b % a.length]).join('');
-  return `${pick(4)}-${pick(4)}`;
+export const FALLBACK_DEFAULT_PASSWORD = 'Cpstl@2027';
+
+/** The shared starting password for new accounts and resets (Settings › Default password). */
+export async function defaultPassword() {
+  const cfg = await getConfig();
+  return cfg.default_password || FALLBACK_DEFAULT_PASSWORD;
 }
+
+r.get('/default-password', requirePerm('user.manage', 'counter.issue', 'counter.reset.authorize'), async (_req, res) => {
+  res.json({ password: await defaultPassword() });
+});
 
 // ------------------------------------------------------------------ staff users
 r.get('/users', requirePerm('user.manage'), async (req, res) => {
@@ -56,25 +61,25 @@ async function roleId(code: string) {
 }
 
 /** Same rule as the self-service change-password screen. */
-const passwordRule = z.string().min(8, 'Password must be at least 8 characters').regex(/[A-Za-z]/, 'Password must include a letter').regex(/[0-9]/, 'Password must include a number').max(100);
+export const passwordRule = z.string().min(8, 'Password must be at least 8 characters').regex(/[A-Za-z]/, 'Password must include a letter').regex(/[0-9]/, 'Password must include a number').max(100);
 
 r.post('/users', requirePerm('user.manage'), async (req, res) => {
   const b = parse(userSchema.extend({ password: passwordRule.optional(), mustChangePassword: z.boolean().default(true) }), req.body);
   const rid = await roleId(b.roleCode);
-  const generated = !b.password;
-  const password = b.password ?? tempPassword();
+  const usedDefault = !b.password;
+  const password = b.password ?? (await defaultPassword());
   const id = await tx(async (conn) => {
     const x = await exec(
       `INSERT INTO users (role_id, username, full_name, designation, phone, email, password_hash, must_change_pw, status, created_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [rid, b.username, b.fullName, b.designation ?? null, b.phone ?? null, b.email || null, await bcrypt.hash(password, 10), generated || b.mustChangePassword ? 1 : 0, b.status, req.user!.id],
+      [rid, b.username, b.fullName, b.designation ?? null, b.phone ?? null, b.email || null, await bcrypt.hash(password, 10), usedDefault || b.mustChangePassword ? 1 : 0, b.status, req.user!.id],
       conn,
     );
     if (b.locationIds.length) await conn.query('INSERT INTO user_locations (user_id, location_id) VALUES ?', [b.locationIds.map((l) => [x.insertId, l])]);
-    await audit(req.user!, { action: 'USER_CREATE', entityType: 'user', entityId: x.insertId, summary: `Created ${b.roleCode} account ${b.username}`, details: { locationIds: b.locationIds, passwordSetBy: generated ? 'system' : 'administrator' } }, conn, req);
+    await audit(req.user!, { action: 'USER_CREATE', entityType: 'user', entityId: x.insertId, summary: `Created ${b.roleCode} account ${b.username}`, details: { locationIds: b.locationIds, passwordSetBy: usedDefault ? 'default' : 'administrator' } }, conn, req);
     return x.insertId;
   });
-  res.status(201).json({ id, generated, temporaryPassword: generated ? password : undefined });
+  res.status(201).json({ id, usedDefault, temporaryPassword: usedDefault ? password : undefined });
 });
 
 r.put('/users/:id', requirePerm('user.manage'), async (req, res) => {
@@ -105,7 +110,7 @@ r.post('/users/:id/reset-password', requirePerm('user.manage'), async (req, res)
   const u = await one<any>('SELECT u.username, r.role_code FROM users u JOIN roles r ON r.role_id = u.role_id WHERE user_id = ?', [req.params.id]);
   if (!u) throw notFound('User');
   if (u.role_code === 'COUNTER') throw badRequest('Counter passwords are reset through the authorized reset workflow');
-  const password = tempPassword();
+  const password = await defaultPassword();
   await exec('UPDATE users SET password_hash = ?, must_change_pw = 1 WHERE user_id = ?', [await bcrypt.hash(password, 10), req.params.id]);
   await audit(req.user!, { action: 'PASSWORD_RESET', entityType: 'user', entityId: String(req.params.id), summary: `Reset password for ${u.username}` }, undefined, req);
   res.json({ temporaryPassword: password });
@@ -195,8 +200,8 @@ r.post('/counters', requirePerm('counter.issue'), async (req, res) => {
   );
   const { from, until } = await defaultWindow(b);
   const role = await one<any>("SELECT role_id FROM roles WHERE role_code = 'COUNTER'");
-  const generated = !b.password;
-  const password = b.password ?? tempPassword();
+  const usedDefault = !b.password;
+  const password = b.password ?? (await defaultPassword());
   const result = await tx(async (conn) => {
     let username = b.username;
     if (!username) {
@@ -216,7 +221,7 @@ r.post('/counters', requirePerm('counter.issue'), async (req, res) => {
     }, conn, req);
     return { id: x.insertId, username };
   });
-  res.status(201).json({ ...result, generated, temporaryPassword: generated ? password : undefined, validFrom: from, validUntil: until });
+  res.status(201).json({ ...result, usedDefault, temporaryPassword: usedDefault ? password : undefined, validFrom: from, validUntil: until });
 });
 
 /** Extend / re-issue the validity window (re-activates an expired Counter; history kept). */
@@ -295,9 +300,11 @@ r.post('/credential-resets', requirePerm('counter.reset.request'), async (req, r
   res.status(201).json({ id: x.insertId });
 });
 
-async function applyReset(counterId: number, userId: number) {
-  const password = tempPassword();
-  await exec('UPDATE users SET password_hash = ? WHERE user_id = ?', [await bcrypt.hash(password, 10), counterId]);
+/** Sets the Counter's new password. Runs on the caller's transaction: a separate connection would wait
+ *  on the locks that transaction already holds (credential_resets references users) and time out. */
+async function applyReset(counterId: number, conn: Db) {
+  const password = await defaultPassword();
+  await exec('UPDATE users SET password_hash = ? WHERE user_id = ?', [await bcrypt.hash(password, 10), counterId], conn);
   return password;
 }
 
@@ -310,7 +317,7 @@ r.post('/credential-resets/:id/decide', requirePerm('counter.reset.authorize'), 
   let password: string | undefined;
   await tx(async (conn) => {
     await exec('UPDATE credential_resets SET status = ?, authorized_by = ?, authorized_at = NOW(), remarks = ? WHERE reset_id = ?', [b.decision, req.user!.id, b.remarks ?? null, cr.reset_id], conn);
-    if (b.decision === 'APPROVED') password = await applyReset(cr.user_id, req.user!.id);
+    if (b.decision === 'APPROVED') password = await applyReset(cr.user_id, conn);
     await audit(req.user!, { action: b.decision === 'APPROVED' ? 'RESET_AUTHORIZE' : 'RESET_REJECT', entityType: 'user', entityId: cr.user_id, summary: `Password reset for ${cr.username} ${b.decision.toLowerCase()}` }, conn, req);
     await notify([cr.requested_by], { type: 'RESET_DECIDED', title: `Reset ${b.decision.toLowerCase()}`, message: `Password reset for ${cr.username} was ${b.decision.toLowerCase()} by ${req.user!.fullName}.` }, conn);
   });
@@ -326,7 +333,7 @@ r.post('/counters/:id/reset-password', requirePerm('counter.reset.authorize'), a
   let password = '';
   await tx(async (conn) => {
     await exec(`INSERT INTO credential_resets (user_id, requested_by, reason, status, authorized_by, authorized_at) VALUES (?, ?, ?, 'APPROVED', ?, NOW())`, [id, req.user!.id, b.reason, req.user!.id], conn);
-    password = await applyReset(id, req.user!.id);
+    password = await applyReset(id, conn);
     await audit(req.user!, { action: 'RESET_AUTHORIZE', entityType: 'user', entityId: id, summary: `Directly reset password for ${u.username}: ${b.reason}` }, conn, req);
   });
   res.json({ ok: true, temporaryPassword: password, username: u.username });

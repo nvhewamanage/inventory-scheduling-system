@@ -14,8 +14,10 @@ export interface AuthUser {
   isTemporary: boolean;
   mustChangePassword: boolean;
   permissions: Set<string>;
-  /** null = company-wide scope */
+  /** null means the user sees every location */
   locationIds: number[] | null;
+  /** Branches the user is linked to in user_locations. Filled in even for company-wide roles. */
+  branchIds: number[];
   validUntil: Date | null;
 }
 
@@ -69,11 +71,9 @@ export async function loadUser(userId: number): Promise<AuthUser> {
     [u.role_id],
   );
   const permissions = new Set(perms.map((p) => p.permission_code));
-  let locationIds: number[] | null = null;
-  if (!permissions.has('scope.all')) {
-    const locs = await q<{ location_id: number }>('SELECT location_id FROM user_locations WHERE user_id = ?', [u.user_id]);
-    locationIds = locs.map((l) => l.location_id);
-  }
+  const locs = await q<{ location_id: number }>('SELECT location_id FROM user_locations WHERE user_id = ?', [u.user_id]);
+  const branchIds = locs.map((l) => l.location_id);
+  const locationIds: number[] | null = permissions.has('scope.all') ? null : branchIds;
   return {
     id: u.user_id,
     username: u.username,
@@ -85,6 +85,7 @@ export async function loadUser(userId: number): Promise<AuthUser> {
     mustChangePassword: !!u.must_change_pw,
     permissions,
     locationIds,
+    branchIds,
     validUntil,
   };
 }
@@ -124,6 +125,7 @@ export function assertLocation(user: AuthUser, locationId: number) {
 /** SQL fragment restricting a location column to the user's scope. */
 export function scopeSql(user: AuthUser, column: string): { sql: string; params: number[] } {
   if (!user.locationIds) return { sql: '1=1', params: [] };
-  if (user.locationIds.length === 0) return { sql: '1=0', params: [] };
+  // No branch: match nothing. Not '1=0': MySQL then rejects grouped queries under ONLY_FULL_GROUP_BY.
+  if (user.locationIds.length === 0) return { sql: `${column} = -1`, params: [] };
   return { sql: `${column} IN (${user.locationIds.map(() => '?').join(',')})`, params: user.locationIds };
 }

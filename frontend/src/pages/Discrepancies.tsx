@@ -1,114 +1,143 @@
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Scale, Stamp } from 'lucide-react';
-import { useState } from 'react';
+import { AlertTriangle, CheckCircle2, Hourglass, RotateCcw, Scale, Stamp } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, Card, Empty, Loading, PageHeader, SearchInput, Segmented, Select, Stat, StatusPill, Tabs } from '../components/ui';
+import { Button, Card, Empty, Loading, PageHeader, SearchInput, Segmented, Select, StatusPill, Tabs } from '../components/ui';
 import { ItemHistoryModal, ResolveModal } from '../components/workflow';
 import { api, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fmtDateTime, fmtMoney, fmtNum, fmtSigned, titleCase } from '../lib/format';
+import { fmtDate, fmtMoney, fmtNum } from '../lib/format';
+import './Discrepancies.css';
 
 type Tab = 'issues' | 'adjustments';
+type Status = 'OPEN' | 'RECOUNT' | 'PENDING_APPROVAL' | 'RESOLVED';
 
 export default function Discrepancies() {
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'issues';
   return (
     <>
-      <PageHeader eyebrow="Operations" title="Discrepancies" description="Differences between book balance and physical count. Each stays open until resolved by a recount, by accepting the book balance, or by an approved stock adjustment." />
-      <Tabs<Tab> value={tab} onChange={(t) => setParams({ tab: t })} tabs={[{ key: 'issues', label: 'Discrepancies' }, { key: 'adjustments', label: 'Stock adjustment history' }]} />
-      {tab === 'issues' ? <DiscrepancyList /> : <AdjustmentHistory />}
+      <PageHeader title="Discrepancies" description="Materials whose physical count did not match the book balance, and what is being done about each one." />
+      <Tabs<Tab> value={tab} onChange={(t) => setParams({ tab: t })} tabs={[{ key: 'issues', label: 'Discrepancies' }, { key: 'adjustments', label: 'Stock adjustments' }]} />
+      {tab === 'issues' ? <DiscrepancyList initial={params.get('status')} /> : <AdjustmentHistory />}
     </>
   );
 }
 
-function AdjustmentHistory() {
-  const [decision, setDecision] = useState('');
-  const { data, isLoading } = useQuery({ queryKey: ['approvals', 'history', decision], queryFn: () => api.get<any[]>(`/approvals${qs({ decision })}`) });
-  const rows = data ?? [];
-  return (
-    <>
-      <Segmented className="mb-4" value={decision} onChange={setDecision} options={[
-        { key: '', label: 'All' }, { key: 'PENDING', label: 'Pending' }, { key: 'APPROVED', label: 'Approved' }, { key: 'REJECTED', label: 'Rejected' },
-      ]} />
-      <Card padded={false}>
-        {isLoading ? <Loading /> : !rows.length ? <Empty icon={<Stamp className="size-5" />} title="No stock adjustments" /> : (
-          <div className="overflow-x-auto">
-            <table className="tbl">
-              <thead><tr><th>#</th><th>Material</th><th>Location</th><th className="num">Book → adjusted</th><th className="num">Value change</th><th>Proposed by</th><th>Decision</th><th>Decided by</th></tr></thead>
-              <tbody>
-                {rows.map((a) => (
-                  <tr key={a.id}>
-                    <td className="mono">{a.id}</td>
-                    <td><div className="max-w-[240px] truncate font-medium">{a.description}</div><div className="mono text-xs text-zinc-500">{a.matCode} · {a.sessionCode}</div></td>
-                    <td className="mono text-[13px]">{a.locationCode}/{a.sloc}</td>
-                    <td className="num">{fmtNum(a.previousQty)} → <b>{fmtNum(a.proposedQty)}</b></td>
-                    <td className={clsx('num', a.changeValue < 0 ? 'text-red-700' : 'text-amber-700')}>{fmtMoney(a.changeValue)}</td>
-                    <td className="text-[13px]">{a.requestedBy}<div className="text-xs text-zinc-400">{fmtDateTime(a.requestedAt)}</div></td>
-                    <td><StatusPill status={a.decision} />{a.remarks && <div className="mt-0.5 max-w-[200px] truncate text-xs text-zinc-500">{a.remarks}</div>}</td>
-                    <td className="text-[13px]">{a.decidedBy ?? '—'}<div className="text-xs text-zinc-400">{a.decidedAt ? fmtDateTime(a.decidedAt) : ''}</div></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-    </>
-  );
-}
+// ------------------------------------------------------------------ discrepancies
+/** The four stages a discrepancy goes through, in plain words. Each tile is also the filter. */
+const STAGES: { key: Status; label: string; hint: string; icon: ReactNode; tone: string }[] = [
+  { key: 'OPEN', label: 'Needs a decision', hint: 'Keep the book balance or propose a new one', icon: <AlertTriangle className="disc-tile-icon" />, tone: 'is-critical' },
+  { key: 'RECOUNT', label: 'Being recounted', hint: 'A Counter is counting it again', icon: <RotateCcw className="disc-tile-icon" />, tone: 'is-warning' },
+  { key: 'PENDING_APPROVAL', label: 'Waiting for approval', hint: 'The Branch Manager must approve the new balance', icon: <Hourglass className="disc-tile-icon" />, tone: 'is-serious' },
+  { key: 'RESOLVED', label: 'Settled', hint: 'Closed — nothing more to do', icon: <CheckCircle2 className="disc-tile-icon" />, tone: 'is-good' },
+];
 
-const F = [['OPEN,RECOUNT,PENDING_APPROVAL', 'Unresolved'], ['OPEN', 'Open'], ['RECOUNT', 'In recount'], ['PENDING_APPROVAL', 'Pending approval'], ['RESOLVED', 'Resolved'], ['', 'All']] as const;
+const SETTLED_AS: Record<string, string> = {
+  ACCEPT_BOOK: 'Book balance kept',
+  ADJUSTED: 'Book balance changed',
+  MATCHED_ON_RECOUNT: 'Recount matched the book',
+};
 
-function DiscrepancyList() {
+function DiscrepancyList({ initial }: { initial: string | null }) {
   const { can } = useAuth();
-  const [params] = useSearchParams();
-  const [status, setStatus] = useState(params.get('status') ?? 'OPEN,RECOUNT,PENDING_APPROVAL');
+  const [stage, setStage] = useState<Status>(STAGES.some((s) => s.key === initial) ? (initial as Status) : 'OPEN');
   const [locationId, setLocationId] = useState('');
   const [q, setQ] = useState('');
   const [resolve, setResolve] = useState<any>(null);
   const [history, setHistory] = useState<number | null>(null);
   const locations = useQuery({ queryKey: ['locations'], queryFn: () => api.get<any[]>('/locations') });
-  const { data, isLoading } = useQuery({ queryKey: ['discrepancies', status, locationId, q], queryFn: () => api.get<any[]>(`/discrepancies${qs({ status, locationId, q })}`) });
-  const rows = data ?? [];
-  const net = rows.reduce((s, r) => s + Number(r.valueDifference), 0);
-  const shortV = rows.filter((r) => r.valueDifference < 0).reduce((s, r) => s + Number(r.valueDifference), 0);
-  const overV = rows.filter((r) => r.valueDifference > 0).reduce((s, r) => s + Number(r.valueDifference), 0);
+  // every stage at once, so the tiles can show their counts
+  const { data, isLoading } = useQuery({ queryKey: ['discrepancies', 'all', locationId, q], queryFn: () => api.get<any[]>(`/discrepancies${qs({ locationId, q })}`) });
+  const all = data ?? [];
+  const rows = all.filter((r) => r.status === stage);
+  const count = (s: Status) => all.filter((r) => r.status === s).length;
+  const short = rows.filter((r) => r.valueDifference < 0).reduce((n, r) => n + Number(r.valueDifference), 0);
+  const over = rows.filter((r) => r.valueDifference > 0).reduce((n, r) => n + Number(r.valueDifference), 0);
+  const canResolve = can('discrepancy.resolve');
+  const current = STAGES.find((s) => s.key === stage)!;
 
   return (
     <>
-      <div className="mb-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Stat label="In view" value={rows.length} sub={F.find((f) => f[0] === status)?.[1]} />
-        <Stat label="Shortages" value={fmtMoney(shortV, true)} tone="critical" sub="Counted below book" />
-        <Stat label="Surpluses" value={fmtMoney(overV, true)} tone="warning" sub="Counted above book" />
-        <Stat label="Net value" value={fmtMoney(net, true)} tone={net < 0 ? 'critical' : 'default'} />
+      <div className="disc-tiles">
+        {STAGES.map((s) => (
+          <button key={s.key} type="button" onClick={() => setStage(s.key)} className={clsx('disc-tile', s.tone, stage === s.key && 'is-active')}>
+            <span className="disc-tile-head">{s.icon}{s.label}</span>
+            <span className="disc-tile-value">{isLoading ? '–' : count(s.key).toLocaleString()}</span>
+            <span className="disc-tile-hint">{s.hint}</span>
+          </button>
+        ))}
       </div>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <Select className="w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>{F.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
-        <Select className="w-auto" value={locationId} onChange={(e) => setLocationId(e.target.value)}><option value="">All locations</option>{locations.data?.map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}</Select>
-        <SearchInput className="w-64" value={q} onChange={setQ} placeholder="Mat code or description" />
+
+      <div className="disc-filters">
+        {(locations.data?.length ?? 0) > 1 && (
+          <Select className="disc-branch" value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+            <option value="">All branches</option>
+            {locations.data?.map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
+          </Select>
+        )}
+        <SearchInput className="disc-search" value={q} onChange={setQ} placeholder="Search Mat Code or description" />
+        {rows.length > 0 && (
+          <span className="disc-totals">
+            {short < 0 && <span className="is-short">Short {fmtMoney(-short, true)}</span>}
+            {over > 0 && <span className="is-over">Over {fmtMoney(over, true)}</span>}
+          </span>
+        )}
       </div>
+
       <Card padded={false}>
-        {isLoading ? <Loading /> : !rows.length ? <Empty icon={<Scale className="size-5" />} title="No discrepancies" /> : (
-          <div className="max-h-[68vh] overflow-auto scroll-thin">
-            <table className="tbl">
-              <thead><tr><th>Material</th><th>Location · Rack & Bin</th><th>Session</th><th className="num">Book</th><th className="num">Counted</th><th className="num">Difference</th><th className="num">Value</th><th>Status</th><th /></tr></thead>
+        {isLoading ? <Loading /> : !rows.length ? (
+          <Empty icon={<Scale className="size-5" />} title={stage === 'OPEN' ? 'Nothing needs a decision' : `Nothing ${current.label.toLowerCase()}`}>
+            {stage === 'OPEN' ? 'Every counted material matches its book balance or has already been dealt with.' : undefined}
+          </Empty>
+        ) : (
+          <div className="disc-table-wrap scroll-thin">
+            <table className="tbl disc-table">
+              <thead>
+                <tr>
+                  <th>Material</th>
+                  <th>Store · Rack & Bin</th>
+                  <th className="num">Book</th>
+                  <th className="num">Counted</th>
+                  <th className="num">Difference</th>
+                  <th className="num">Value</th>
+                  <th>{stage === 'RESOLVED' ? 'How it was settled' : 'Next step'}</th>
+                </tr>
+              </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id}>
-                    <td className="max-w-[260px]"><button onClick={() => setHistory(r.sessionItemId)} className="block truncate text-left font-medium hover:text-brand-700">{r.description}</button><div className="mono text-zinc-500">{r.matCode}</div></td>
-                    <td className="mono text-[13px]">{r.locationCode}/{r.sloc} · {r.rackBin}</td>
-                    <td><Link to={`/sessions/${r.sessionId}?tab=review`} className="mono text-brand-700 hover:underline">{r.sessionCode}</Link></td>
-                    <td className="num">{fmtNum(r.bookQty)}</td>
-                    <td className="num">{fmtNum(r.countedQty)}<div className="text-[11px] text-zinc-400">attempt {r.attempts}</div></td>
-                    <td className={clsx('num font-medium', r.difference < 0 ? 'text-red-700' : 'text-amber-700')}>{fmtSigned(r.difference)} <span className="text-xs font-normal text-zinc-400">{r.unit}</span></td>
-                    <td className={clsx('num font-medium', r.valueDifference < 0 ? 'text-red-700' : 'text-amber-700')}>{fmtMoney(r.valueDifference)}</td>
-                    <td><StatusPill status={r.status} />
-                      {r.resolution && <div className="mt-1 text-[11.5px] text-zinc-500">{titleCase(r.resolution)} · {r.resolvedBy ?? 'system'} · {fmtDateTime(r.resolvedAt)}</div>}</td>
-                    <td className="text-right">{r.status === 'OPEN' && can('discrepancy.resolve') && ['ACTIVE', 'REVIEW', 'DRAFT'].includes(r.sessionStatus) && <Button size="sm" variant="secondary" onClick={() => setResolve(r)}>Resolve</Button>}</td>
-                  </tr>
-                ))}
+                {rows.map((r) => {
+                  const isShort = Number(r.difference) < 0;
+                  const sessionOpen = ['ACTIVE', 'REVIEW', 'DRAFT'].includes(r.sessionStatus);
+                  return (
+                    <tr key={r.id}>
+                      <td className="disc-material">
+                        <button onClick={() => setHistory(r.sessionItemId)} className="disc-name" title="See every count of this material">{r.description}</button>
+                        <div className="disc-sub"><span className="mono">{r.matCode}</span> · <Link to={`/sessions/${r.sessionId}?tab=review`} className="mono disc-link">{r.sessionCode}</Link></div>
+                      </td>
+                      <td className="mono disc-where">{r.locationCode}/{r.sloc}{r.rackBin ? ` · ${r.rackBin}` : ''}</td>
+                      <td className="num">{fmtNum(r.bookQty)}</td>
+                      <td className="num">{fmtNum(r.countedQty)}</td>
+                      <td className={clsx('num disc-diff', isShort ? 'is-short' : 'is-over')}>
+                        {fmtNum(Math.abs(r.difference))} {r.unit} <span className="disc-diff-word">{isShort ? 'short' : 'over'}</span>
+                      </td>
+                      <td className={clsx('num disc-diff', isShort ? 'is-short' : 'is-over')}>{fmtMoney(Math.abs(r.valueDifference))}</td>
+                      <td className="disc-next">
+                        {r.status === 'OPEN' && (canResolve && sessionOpen
+                          ? <Button size="sm" onClick={() => setResolve(r)}>Decide</Button>
+                          : <span className="disc-next-text">Waiting for the accountant</span>)}
+                        {r.status === 'RECOUNT' && <span className="disc-next-text">Recount in progress</span>}
+                        {r.status === 'PENDING_APPROVAL' && <span className="disc-next-text">Branch Manager to approve</span>}
+                        {r.status === 'RESOLVED' && (
+                          <>
+                            <span className="disc-next-text is-done">{SETTLED_AS[r.resolution] ?? 'Settled'}</span>
+                            <span className="disc-next-meta">{r.resolvedBy ?? 'Automatically'}{r.resolvedAt ? ` · ${fmtDate(r.resolvedAt)}` : ''}</span>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -116,6 +145,49 @@ function DiscrepancyList() {
       </Card>
       <ResolveModal disc={resolve} onClose={() => setResolve(null)} />
       <ItemHistoryModal itemId={history} onClose={() => setHistory(null)} />
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ stock adjustments
+function AdjustmentHistory() {
+  const [decision, setDecision] = useState('');
+  const { data, isLoading } = useQuery({ queryKey: ['approvals', 'history', decision], queryFn: () => api.get<any[]>(`/approvals${qs({ decision })}`) });
+  const rows = data ?? [];
+  return (
+    <>
+      <p className="disc-intro">A stock adjustment changes a material's book balance to the counted quantity. It takes effect only after the Branch Manager approves it.</p>
+      <Segmented className="disc-segmented" value={decision} onChange={setDecision} options={[
+        { key: '', label: 'All' }, { key: 'PENDING', label: 'Waiting' }, { key: 'APPROVED', label: 'Approved' }, { key: 'REJECTED', label: 'Rejected' },
+      ]} />
+      <Card padded={false}>
+        {isLoading ? <Loading /> : !rows.length ? <Empty icon={<Stamp className="size-5" />} title="No stock adjustments" /> : (
+          <div className="disc-table-wrap scroll-thin">
+            <table className="tbl disc-table">
+              <thead><tr><th>Material</th><th>Store</th><th className="num">Book balance</th><th className="num">Value change</th><th>Asked by</th><th>Decision</th></tr></thead>
+              <tbody>
+                {rows.map((a) => (
+                  <tr key={a.id}>
+                    <td className="disc-material">
+                      <div className="disc-name is-plain">{a.description}</div>
+                      <div className="disc-sub"><span className="mono">{a.matCode}</span> · {a.sessionCode}</div>
+                    </td>
+                    <td className="mono disc-where">{a.locationCode}/{a.sloc}</td>
+                    <td className="num">{fmtNum(a.previousQty)} → <b>{fmtNum(a.proposedQty)}</b></td>
+                    <td className={clsx('num disc-diff', a.changeValue < 0 ? 'is-short' : 'is-over')}>{fmtMoney(a.changeValue)}</td>
+                    <td>{a.requestedBy}<div className="disc-next-meta">{fmtDate(a.requestedAt)}</div></td>
+                    <td>
+                      <StatusPill status={a.decision} />
+                      {a.decidedBy && <div className="disc-next-meta">{a.decidedBy} · {fmtDate(a.decidedAt)}</div>}
+                      {a.remarks && <div className="disc-remark" title={a.remarks}>“{a.remarks}”</div>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
     </>
   );
 }

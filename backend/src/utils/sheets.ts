@@ -183,7 +183,7 @@ const HEADER_MAP: Record<string, keyof ImportedRow> = {
 };
 
 /** Read the INVENTORY sheet (or first sheet) of .xls/.xlsx in the CPSTL layout. Keeps Mat Code text exactly (raw: false). */
-export function parseMaterialWorkbook(buf: Buffer): { rows: ImportedRow[]; errors: { rowNo: number; message: string }[]; sheet: string } {
+export function parseMaterialWorkbook(buf: Buffer, opts: { storeKnown?: boolean } = {}): { rows: ImportedRow[]; errors: { rowNo: number; message: string }[]; sheet: string } {
   const wb = XLSX.read(buf, { type: 'buffer', cellText: true, cellDates: false });
   const sheetName = wb.SheetNames.find((n) => n.trim().toUpperCase() === 'INVENTORY') ?? wb.SheetNames[0];
   const ws = wb.Sheets[sheetName];
@@ -197,7 +197,8 @@ export function parseMaterialWorkbook(buf: Buffer): { rows: ImportedRow[]; error
     const key = HEADER_MAP[norm(c)];
     if (key && cols[key] === undefined) cols[key] = i;
   });
-  for (const k of ['matCode', 'description', 'plant', 'sloc'] as const) {
+  // Plant and SLoc may be left out when the file is uploaded straight into one store
+  for (const k of opts.storeKnown ? (['matCode', 'description'] as const) : (['matCode', 'description', 'plant', 'sloc'] as const)) {
     if (cols[k] === undefined) throw new Error(`Missing required column: ${k}`);
   }
   const toNum = (v: unknown) => {

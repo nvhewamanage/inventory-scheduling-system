@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import AccountantDashboard from './AccountantDashboard';
 import AdminDashboard from './AdminDashboard';
 import {
   AlarmClock, ArrowRight, BookOpenCheck, Boxes, CalendarClock, ClipboardList, KeyRound, Package, RotateCcw, Scale, Stamp,
@@ -18,8 +19,9 @@ export default function Dashboard() {
   const role = user!.role.code;
   if (role === 'BRANCH_MANAGER') return <BranchDashboard d={data} />;
   if (role === 'STOCK_MANAGER') return <StockDashboard d={data} />;
-  if (role === 'HEAD') return <AdminDashboard d={data} />;
-  return <FinanceDashboard d={data} accountant={role === 'ACCOUNTANT'} />;
+  if (role === 'HEAD' || role === 'FINANCE_MANAGER') return <AdminDashboard d={data} />;
+  if (role === 'ACCOUNTANT') return <AccountantDashboard d={data} />;
+  return <FinanceDashboard d={data} accountant={false} />;
 }
 
 const I = 'size-4';
@@ -32,9 +34,9 @@ function FinanceDashboard({ d, accountant }: { d: any; accountant: boolean }) {
   return (
     <>
       <Highlights actions={<>
-          <Link to="/review"><Button variant="secondary" icon={<BookOpenCheck className={I} />}>Review queue</Button></Link>
-          <Link to="/sessions?new=1"><Button icon={<ClipboardList className={I} />}>New stock count</Button></Link>
-        </>} />
+        <Link to="/review"><Button variant="secondary" icon={<BookOpenCheck className={I} />}>Check counts</Button></Link>
+        <Link to="/sessions?new=1"><Button icon={<ClipboardList className={I} />}>New stock count</Button></Link>
+      </>} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
         <Stat label="Counting now" value={k.activeAssignments} sub={`${k.scheduledAssignments} scheduled`} icon={<CalendarClock className={I} />} tone="brand" to="/assignments" />
         <Stat label="Overdue" value={k.overdueAssignments} sub={k.overdueAssignments ? 'Extend or reassign' : 'All on time'} icon={<AlarmClock className={I} />} tone={k.overdueAssignments ? 'critical' : 'good'} to="/assignments?status=OVERDUE" />

@@ -1,13 +1,15 @@
 -- =====================================================================
---  CPSTL Inventory Management System — MySQL 8 schema
---  Finance-led inventory counting and control
+--  CPSTL Inventory Management System: MySQL 8 schema
 --
---  Design notes
---  * A stock record = material + store + rack/bin. Mat Code alone is NOT unique.
---  * session_items.active_lock is UNIQUE: one stock record can only be in one
---    open stocktake at a time (NULL once the session is closed/cancelled).
---  * count_entries and audit_logs are append-only (triggers block UPDATE/DELETE).
---  * No Plant -> Depot hierarchy is assumed (locations are flat, typed).
+--  Things worth knowing before changing it:
+--  * A stock record is material + store + Rack & Bin. The Mat Code on its own
+--    isn't unique.
+--  * session_items.active_lock is unique, so a stock record can only be in one
+--    open count at a time. It's set back to NULL when the count closes or is
+--    cancelled.
+--  * Rows in count_entries and audit_logs can't be updated or deleted; triggers
+--    stop it.
+--  * Locations are flat. We don't assume Depots belong to a Plant.
 -- =====================================================================
 
 CREATE DATABASE IF NOT EXISTS cpstl_ims CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -120,7 +122,7 @@ CREATE TABLE users (
   CONSTRAINT fk_user_creator FOREIGN KEY (created_by) REFERENCES users(user_id)
 ) ENGINE=InnoDB;
 
--- location scope for Branch / Stock managers (Finance roles are company-wide)
+-- which branches a person works at (Accountants, Branch and Stock Managers see only these)
 CREATE TABLE user_locations (
   user_id      INT UNSIGNED NOT NULL,
   location_id  INT UNSIGNED NOT NULL,
@@ -417,10 +419,10 @@ DELIMITER ;
 INSERT INTO roles (role_code, role_name, description) VALUES
  ('HEAD','Head (System Administrator)','System-wide administration, users, roles and configuration'),
  ('FINANCE_MANAGER','Finance Manager','Leads Finance operations: sessions, counters, recounts, discrepancies'),
- ('ACCOUNTANT','Accountant','Prepares sessions and assignments, reviews counts, requests recounts'),
+ ('ACCOUNTANT','Accountant','Prepares sessions and assignments, reviews counts and requests recounts for the branches they work for'),
  ('COUNTER','Counter','Temporary account: counts assigned materials'),
- ('BRANCH_MANAGER','Branch Manager','Approves or rejects official stock adjustments for their Plant/Branch'),
- ('STOCK_MANAGER','Stock Manager','Maintains store material data (scope to be confirmed by CPSTL)');
+ ('BRANCH_MANAGER','Branch Manager','Approves or rejects official stock adjustments and uploads material lists for their Plant/Branch'),
+ ('STOCK_MANAGER','Stock Manager','Uploads each store''s material list and keeps material records and Rack & Bin locations up to date');
 
 INSERT INTO permissions (permission_code, module, description) VALUES
  ('dashboard.view','Dashboard','View dashboard'),
@@ -460,16 +462,16 @@ WHERE (r.role_code = 'HEAD' AND p.permission_code <> 'count.submit')
         'discrepancy.view','discrepancy.resolve','counter.issue','counter.reset.request','counter.reset.authorize',
         'report.view','audit.view','document.generate'))
    OR (r.role_code = 'ACCOUNTANT' AND p.permission_code IN (
-        'dashboard.view','scope.all','location.view','material.view','material.import',
+        'dashboard.view','location.view','material.view',
         'session.view','session.manage','assignment.manage','count.review','recount.manage',
         'discrepancy.view','discrepancy.resolve','counter.issue','counter.reset.request',
         'report.view','document.generate'))
    OR (r.role_code = 'COUNTER' AND p.permission_code IN ('count.submit'))
    OR (r.role_code = 'BRANCH_MANAGER' AND p.permission_code IN (
-        'dashboard.view','location.view','material.view','session.view','discrepancy.view',
+        'dashboard.view','location.view','material.view','material.import','session.view','discrepancy.view',
         'adjustment.approve','report.view','document.generate'))
    OR (r.role_code = 'STOCK_MANAGER' AND p.permission_code IN (
-        'dashboard.view','location.view','material.view','material.manage','session.view','document.generate'));
+        'dashboard.view','location.view','material.view','material.manage','material.import','session.view','document.generate'));
 
 INSERT INTO system_config (config_key, config_value, value_type, description) VALUES
  ('max_count_attempts','3','INT','Maximum count attempts per item (1st count plus recounts)'),
@@ -478,4 +480,5 @@ INSERT INTO system_config (config_key, config_value, value_type, description) VA
  ('variance_tolerance_pct','0','DECIMAL','Variance % treated as a match (0 = exact match required)'),
  ('close_requires_all_resolved','true','BOOL','A session can only close when all items are verified/resolved'),
  ('blind_count','true','BOOL','Hide book balance from Counters while counting'),
- ('organization_name','Ceylon Petroleum Storage Terminals Limited','STRING','Organization name printed on documents');
+ ('organization_name','Ceylon Petroleum Storage Terminals Limited','STRING','Organization name printed on documents'),
+ ('default_password','Cpstl@2027','STRING','Starting password for new accounts and password resets');

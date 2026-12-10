@@ -1,0 +1,47 @@
+@reference "../index.css";
+
+/* Discrepancies: four stage tiles (also the filter), then one plain table. */
+@layer components {
+  /* Stage tiles */
+  .disc-tiles { @apply mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4; }
+  .disc-tile { @apply flex flex-col gap-1 rounded-xl border border-line bg-white px-4 py-3 text-left transition hover:border-zinc-300; }
+  .disc-tile.is-active { @apply border-brand-500 ring-1 ring-brand-500; }
+  .disc-tile-head { @apply flex items-center gap-2 text-[13px] font-medium text-zinc-600; }
+  .disc-tile-icon { @apply size-4 shrink-0 text-zinc-400; }
+  .disc-tile.is-critical .disc-tile-icon { @apply text-red-600; }
+  .disc-tile.is-warning .disc-tile-icon { @apply text-amber-600; }
+  .disc-tile.is-serious .disc-tile-icon { @apply text-orange-600; }
+  .disc-tile.is-good .disc-tile-icon { @apply text-emerald-600; }
+  .disc-tile-value { @apply text-2xl leading-tight font-semibold text-zinc-900 tabular-nums; }
+  .disc-tile-hint { @apply text-[12px] text-zinc-500; }
+
+  /* Filters and value totals */
+  .disc-filters { @apply mb-3 flex flex-wrap items-center gap-2; }
+  .disc-branch { @apply w-auto; }
+  .disc-search { @apply w-72; }
+  .disc-totals { @apply ml-auto flex items-center gap-3 text-[13px] font-medium tabular-nums; }
+  .disc-totals .is-short { @apply text-red-700; }
+  .disc-totals .is-over { @apply text-amber-700; }
+
+  /* Table */
+  .disc-table-wrap { @apply max-h-[68vh] overflow-auto; }
+  .disc-material { @apply max-w-[300px]; }
+  .disc-name { @apply block max-w-full truncate text-left font-medium text-zinc-900 hover:text-brand-700; }
+  .disc-name.is-plain { @apply hover:text-zinc-900; }
+  .disc-sub { @apply mt-0.5 text-[12px] text-zinc-500; }
+  .disc-link { @apply text-brand-700 hover:underline; }
+  .disc-where { @apply whitespace-nowrap text-[13px]; }
+  .disc-diff { @apply whitespace-nowrap font-medium; }
+  .disc-diff.is-short { @apply text-red-700; }
+  .disc-diff.is-over { @apply text-amber-700; }
+  .disc-diff-word { @apply text-xs font-normal; }
+  .disc-next { @apply whitespace-nowrap; }
+  .disc-next-text { @apply block text-[13px] text-zinc-600; }
+  .disc-next-text.is-done { @apply font-medium text-emerald-700; }
+  .disc-next-meta { @apply block text-[12px] text-zinc-400; }
+  .disc-remark { @apply mt-0.5 max-w-[220px] truncate text-[12px] text-zinc-500; }
+
+  /* Stock adjustments tab */
+  .disc-intro { @apply mb-3 max-w-3xl text-[13px] text-zinc-500; }
+  .disc-segmented { @apply mb-4; }
+}

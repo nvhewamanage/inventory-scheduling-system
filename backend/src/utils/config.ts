@@ -8,6 +8,7 @@ export interface SystemConfig {
   close_requires_all_resolved: boolean;
   blind_count: boolean;
   organization_name: string;
+  default_password: string;
 }
 
 export async function getConfig(db: Db = pool): Promise<SystemConfig> {

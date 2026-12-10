@@ -5,19 +5,23 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Card, Empty, Loading, PageHeader, Pager, Progress, SearchInput, Segmented, StatusPill, Tabs } from '../components/ui';
 import { api, qs } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { fmtDateTime, fmtNum, relTime } from '../lib/format';
 
 const F = [['', 'Live', 'ACTIVE,OVERDUE,SCHEDULED'], ['OVERDUE', 'Overdue', 'OVERDUE'], ['ACTIVE', 'Active', 'ACTIVE'], ['SCHEDULED', 'Scheduled', 'SCHEDULED'], ['SUBMITTED', 'Submitted', 'SUBMITTED'], ['CANCELLED', 'Cancelled', 'CANCELLED']] as const;
 type Tab = 'assignments' | 'recounts';
 
 export default function Assignments() {
+  const { user } = useAuth();
+  const isAccountant = user!.role.code === 'ACCOUNTANT';
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'assignments';
   const recounts = useQuery({ queryKey: ['recounts', 'all'], queryFn: () => api.get<any[]>('/recounts') });
   const pending = recounts.data?.filter((r) => r.status === 'PENDING').length ?? 0;
   return (
     <>
-      <PageHeader eyebrow="Operations" title="Assignments & recounts" description="Counter work across every stock count: schedules, deadlines, progress and recount requests. Create or change assignments from the stock count itself." />
+      <PageHeader eyebrow={isAccountant ? 'My work' : 'Operations'} title={isAccountant ? 'Counters at work' : 'Assignments & recounts'}
+        description={isAccountant ? 'Who is counting which part of the list, how far they are, and their deadlines. Recounts waiting for a Counter are on the second tab.' : undefined} />
       <Tabs<Tab> value={tab} onChange={(t) => setParams({ tab: t })} tabs={[
         { key: 'assignments', label: 'Assignments' },
         { key: 'recounts', label: 'Recounts', count: pending },

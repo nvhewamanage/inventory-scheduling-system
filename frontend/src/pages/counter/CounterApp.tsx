@@ -1,19 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
-  AlertTriangle, ArrowLeft, Check, ChevronLeft, ChevronRight, Clock, List, LogOut, MapPin, MessageSquareWarning, Send, Square, Timer,
+  AlertTriangle, ArrowLeft, Check, ChevronLeft, ChevronRight, Clock, List, LogOut, MapPin, MessageSquareWarning, Minus, Plus, Search, Send, Square, Timer,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { Logo, NotificationBell } from '../../components/Layout';
 import { Button, ConfirmDialog, Empty, Loading, Notice, Progress, StatusPill, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { fmtDateTime, relTime } from '../../lib/format';
+import './CounterApp.css';
 
+/**
+ * The Counter's app. Counters use it on a phone in the store, often with one hand, so the
+ * buttons are big and the main one always sits in the bottom bar above the keyboard.
+ */
 export default function CounterApp() {
   return (
-    <div className="min-h-screen bg-panel">
+    <div className="cnt-app">
       <Routes>
         <Route index element={<Home />} />
         <Route path=":id" element={<CountScreen />} />
@@ -32,21 +37,24 @@ function Header({ back, title, sub }: { back?: string; title?: string; sub?: str
   const { user, logout } = useAuth();
   const nav = useNavigate();
   const now = useNow();
+  const [leaving, setLeaving] = useState(false);
   const left = user?.validUntil ? new Date(user.validUntil).getTime() - now : null;
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
-        {back ? <Link to={back} className="icon-btn" aria-label="Back"><ArrowLeft className="size-5" /></Link> : <Logo />}
-        <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate text-[15px] font-semibold text-zinc-900">{title ?? 'My counting'}</div>
-          <div className="truncate text-[11.5px] text-zinc-500">{sub ?? `${user?.username} · ${user?.fullName}`}</div>
+    <header className="cnt-header">
+      <div className="cnt-header-row">
+        {back ? <Link to={back} className="icon-btn cnt-touch" aria-label="Back"><ArrowLeft className="size-5" /></Link> : <Logo />}
+        <div className="cnt-header-text">
+          <div className="cnt-header-title">{title ?? 'My counting'}</div>
+          <div className="cnt-header-sub">{sub ?? `${user?.username} · ${user?.fullName}`}</div>
         </div>
         <NotificationBell />
-        <button onClick={() => { logout(); nav('/login'); }} className="icon-btn" aria-label="Sign out"><LogOut className="size-4" /></button>
+        <button onClick={() => setLeaving(true)} className="icon-btn cnt-touch" aria-label="Sign out"><LogOut className="size-4" /></button>
       </div>
       {left !== null && left < 2 * 3600_000 && (
-        <div className="bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-800">Your login expires {relTime(user!.validUntil)} — submit your counts before then.</div>
+        <div className="cnt-expiry">Your login expires {relTime(user!.validUntil)} — submit your counts before then.</div>
       )}
+      <ConfirmDialog open={leaving} onClose={() => setLeaving(false)} onConfirm={() => { logout(); nav('/login'); }}
+        title="Sign out?" confirmLabel="Sign out" description="Your saved counts are kept. Sign in again to continue." />
     </header>
   );
 }
@@ -62,61 +70,76 @@ function Home() {
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-3xl space-y-6 px-4 py-5">
-        <div className="tile relative overflow-hidden p-5"><div className="pointer-events-none absolute -top-16 -right-16 size-48 rounded-full bg-brand-100/70 blur-2xl" />
-          <div className="relative text-sm text-zinc-500">Hello, {user!.fullName.split(' ')[0]}</div>
-          <div className="relative mt-1 text-2xl font-semibold tracking-tight">{live.length ? `${live.length} assignment${live.length > 1 ? 's' : ''} to count` : 'No counting right now'}</div>
-          <div className="relative mt-3 inline-flex items-center gap-2 rounded-lg bg-brand-50 px-2.5 py-1 text-[13px] font-medium text-brand-700"><Timer className="size-4" /> Login valid until {fmtDateTime(user!.validUntil)}</div>
+      <main className="cnt-main">
+        <div className="tile cnt-hello">
+          <div className="cnt-hello-glow" />
+          <div className="cnt-hello-name">Hello, {user!.fullName.split(' ')[0]}</div>
+          <div className="cnt-hello-title">{live.length ? `${live.length} list${live.length > 1 ? 's' : ''} to count` : 'Nothing to count right now'}</div>
+          <div className="cnt-hello-valid"><Timer className="size-4" /> Login valid until {fmtDateTime(user!.validUntil)}</div>
         </div>
         {isLoading ? <Loading /> : !data?.length ? (
-          <div className="tile overflow-hidden"><Empty title="No assignments yet">Finance will assign materials to you. New assignments appear here and in your notifications.</Empty></div>
+          <div className="tile overflow-hidden"><Empty title="No counting yet">Finance will give you materials to count. They appear here and in your notifications.</Empty></div>
         ) : (
           <>
             {live.length > 0 && <Section title="Count now">{live.map((a) => <AssignmentCard key={a.id} a={a} now={now} />)}</Section>}
-            {scheduled.length > 0 && <Section title="Scheduled">{scheduled.map((a) => <AssignmentCard key={a.id} a={a} now={now} />)}</Section>}
+            {scheduled.length > 0 && <Section title="Coming up">{scheduled.map((a) => <AssignmentCard key={a.id} a={a} now={now} />)}</Section>}
             {done.length > 0 && <Section title="Submitted">{done.map((a) => <AssignmentCard key={a.id} a={a} now={now} />)}</Section>}
           </>
         )}
-        <p className="pb-6 text-center text-xs text-zinc-400">You count physical stock only. Book balances are hidden so counts stay independent.</p>
+        <p className="cnt-footnote">You count physical stock only. Book balances are hidden so counts stay independent.</p>
       </main>
     </>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section><h2 className="mb-2 px-1 text-xs font-semibold tracking-wide text-zinc-500 uppercase">{title}</h2><div className="space-y-3">{children}</div></section>;
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <section><h2 className="cnt-section-title">{title}</h2><div className="cnt-section-list">{children}</div></section>;
 }
 
 function AssignmentCard({ a, now }: { a: any; now: number }) {
   const locked = a.status === 'SCHEDULED';
+  const submitted = a.status === 'SUBMITTED';
   const msLeft = new Date(a.deadlineAt).getTime() - now;
+  const counted = submitted ? a.items : a.counted;
   const body = (
-    <div className={clsx('tile p-4 transition', !locked && a.status !== 'SUBMITTED' && 'active:scale-[0.99] hover:border-brand-300')}>
-      <div className="flex items-start justify-between gap-3">
+    <div className={clsx('tile cnt-card', !locked && !submitted && 'is-tappable')}>
+      <div className="cnt-card-head">
         <div className="min-w-0">
-          <div className="flex items-center gap-2"><span className="mono text-xs text-zinc-500">{a.code}</span>{a.type === 'RECOUNT' && <StatusPill status="RECOUNT" />}</div>
-          <div className="mt-0.5 font-semibold">{a.title || a.sessionName}</div>
-          <div className="mt-0.5 flex items-center gap-1 text-[13px] text-zinc-500"><MapPin className="size-3.5" />{a.locationCode} · {a.stores}</div>
+          <div className="cnt-card-code"><span className="mono">{a.code}</span>{a.type === 'RECOUNT' && <StatusPill status="RECOUNT" />}</div>
+          <div className="cnt-card-title">{a.title || a.sessionName}</div>
+          <div className="cnt-card-where"><MapPin className="size-3.5" />{a.locationCode} · {a.stores}</div>
         </div>
         <StatusPill status={a.status} />
       </div>
-      {!locked && (
-        <div className="mt-3">
-          <Progress value={a.status === 'SUBMITTED' ? a.items : a.counted} max={a.items} tone={a.status === 'SUBMITTED' ? 'good' : 'brand'} />
-          <div className="mt-1.5 flex justify-between text-xs text-zinc-500">
-            <span className="tabular-nums">{a.status === 'SUBMITTED' ? a.items : a.counted} / {a.items} counted</span>
-            {a.status === 'SUBMITTED' ? <span>Submitted {fmtDateTime(a.submittedAt)}</span>
-              : <span className={clsx(msLeft < 3600_000 && 'font-semibold text-red-700')}><Clock className="mr-1 inline size-3" />due {relTime(a.deadlineAt)}</span>}
+      {locked ? (
+        <div className="cnt-card-locked">Opens {fmtDateTime(a.startAt)} ({relTime(a.startAt)}) · {a.items} materials · due {fmtDateTime(a.deadlineAt)}</div>
+      ) : (
+        <div className="cnt-card-progress">
+          <Progress value={counted} max={a.items} tone={submitted ? 'good' : 'brand'} />
+          <div className="cnt-card-meta">
+            <span className="tabular-nums">{counted} of {a.items} counted</span>
+            {submitted ? <span>Submitted {fmtDateTime(a.submittedAt)}</span>
+              : <span className={clsx(msLeft < 3600_000 && 'is-urgent')}><Clock className="cnt-inline-icon" />due {relTime(a.deadlineAt)}</span>}
           </div>
+          {!submitted && <span className="cnt-card-go">{counted ? 'Continue counting' : 'Start counting'}<ChevronRight className="size-4" /></span>}
         </div>
       )}
-      {locked && <div className="mt-3 rounded-lg bg-violet-50 px-3 py-2 text-[13px] text-violet-800">Opens {fmtDateTime(a.startAt)} ({relTime(a.startAt)}) · {a.items} materials · due {fmtDateTime(a.deadlineAt)}</div>}
     </div>
   );
-  return locked || a.status === 'SUBMITTED' ? body : <Link to={`/count/${a.id}`} className="block">{body}</Link>;
+  return locked || submitted ? body : <Link to={`/count/${a.id}`} className="block">{body}</Link>;
 }
 
 // ------------------------------------------------------------------ Counting
+type Val = { qty: string; note: string; saved: boolean };
+
+/** Keep only a number: digits and one decimal point (a comma counts as a point). */
+const cleanQty = (s: string) => {
+  const t = s.replace(',', '.').replace(/[^0-9.]/g, '');
+  const i = t.indexOf('.');
+  return i < 0 ? t : t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, '');
+};
+const isCounted = (v?: Val) => !!v && v.qty !== '';
+
 function CountScreen() {
   const id = Number(useParams().id);
   const nav = useNavigate();
@@ -125,11 +148,15 @@ function CountScreen() {
   const now = useNow(15_000);
   const { data: a, isLoading, error } = useQuery({ queryKey: ['counter', 'assignment', id], queryFn: () => api.get<any>(`/counter/assignments/${id}`) });
   const items: any[] = a?.items ?? [];
-  const [vals, setVals] = useState<Record<number, { qty: string; note: string; saved: boolean }>>({});
+  const [vals, setVals] = useState<Record<number, Val>>({});
   const [idx, setIdx] = useState(0);
   const [mode, setMode] = useState<'focus' | 'list'>('focus');
   const [showNote, setShowNote] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [find, setFind] = useState('');
+  // ids shown by the "Not counted" filter, fixed when it is turned on (rows stay while being typed into)
+  const [openIds, setOpenIds] = useState<Set<number> | null>(null);
+  const onlyOpen = openIds !== null;
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -153,11 +180,15 @@ function CountScreen() {
   const persist = (itemId: number) => {
     const v = vals[itemId];
     if (!v || v.saved) return;
-    save.mutate({ itemId, qty: v.qty === '' ? null : Number(v.qty), note: v.note });
+    save.mutate({ itemId, qty: v.qty === '' || v.qty === '.' ? null : Number(v.qty), note: v.note });
   };
-  const setVal = (itemId: number, patch: Partial<{ qty: string; note: string }>) => setVals((s) => ({ ...s, [itemId]: { ...s[itemId], ...patch, saved: false } }));
+  const setVal = (itemId: number, patch: Partial<Omit<Val, 'saved'>>) => setVals((s) => ({ ...s, [itemId]: { ...s[itemId], ...patch, saved: false } }));
+  const step = (itemId: number, by: number) => {
+    const cur = Number(vals[itemId]?.qty || 0);
+    setVal(itemId, { qty: String(Math.max(0, Math.round((cur + by) * 1000) / 1000)) });
+  };
 
-  const countedN = useMemo(() => items.filter((i) => vals[i.id]?.qty !== '' && vals[i.id]?.qty !== undefined).length, [items, vals]);
+  const countedN = useMemo(() => items.filter((i) => isCounted(vals[i.id])).length, [items, vals]);
   const go = (n: number) => {
     if (items[idx]) persist(items[idx].id);
     setIdx(Math.max(0, Math.min(items.length - 1, n)));
@@ -165,10 +196,11 @@ function CountScreen() {
     setTimeout(() => inputRef.current?.focus(), 30);
   };
   const nextOpen = () => {
-    const after = items.findIndex((it, i) => i > idx && (vals[it.id]?.qty ?? '') === '');
-    const any = items.findIndex((it) => (vals[it.id]?.qty ?? '') === '');
-    go(after >= 0 ? after : any >= 0 ? any : idx);
+    const after = items.findIndex((it, i) => i > idx && !isCounted(vals[it.id]));
+    const any = items.findIndex((it) => !isCounted(vals[it.id]));
+    go(after >= 0 ? after : any >= 0 ? any : Math.min(idx + 1, items.length - 1));
   };
+  const switchMode = (m: 'focus' | 'list') => { if (items[idx]) persist(items[idx].id); setMode(m); };
 
   if (isLoading) return <><Header back="/count" /><Loading /></>;
   if (error || !a) return <><Header back="/count" /><div className="p-4"><Notice tone="warning">{(error as Error)?.message ?? 'Assignment not found'}</Notice></div></>;
@@ -176,102 +208,151 @@ function CountScreen() {
   const readOnly = a.status !== 'ACTIVE' || expired;
   const it = items[idx];
   const v = it ? vals[it.id] : undefined;
+  const left = items.length - countedN;
+  const allDone = left === 0;
+  const urgent = new Date(a.deadlineAt).getTime() - now < 3600_000;
+  const isLast = idx === items.length - 1;
+
+  const q = find.trim().toLowerCase();
+  const shown = items
+    .map((x, i) => ({ x, i }))
+    .filter(({ x }) => (!openIds || openIds.has(x.id)) && (!q || `${x.rackBin} ${x.description} ${x.matCode}`.toLowerCase().includes(q)));
 
   return (
     <>
-      <Header back="/count" title={`${a.code}${a.type === 'RECOUNT' ? ' · Recount' : ''}`} sub={`${a.locationCode} · ${a.sessionCode} · due ${fmtDateTime(a.deadlineAt)}`} />
-      <main className="mx-auto max-w-3xl px-4 pt-4 pb-28">
-        {readOnly && <div className="mb-3"><Notice tone="warning">{a.status === 'SUBMITTED' ? 'Already submitted.' : 'The deadline has passed. Ask Finance to extend it — your saved counts are kept.'}</Notice></div>}
-        <div className="mb-3 flex items-center gap-3">
-          <div className="flex-1"><Progress value={countedN} max={items.length} /></div>
-          <span className="text-[13px] font-medium tabular-nums">{countedN}/{items.length}</span>
-          <div className="flex rounded-lg bg-white p-0.5 ring-1 ring-line">
-            <button onClick={() => setMode('focus')} className={clsx('rounded-md p-1.5', mode === 'focus' ? 'bg-ink-900 text-white' : 'text-zinc-500')} aria-label="One at a time"><Square className="size-4" /></button>
-            <button onClick={() => { if (it) persist(it.id); setMode('list'); }} className={clsx('rounded-md p-1.5', mode === 'list' ? 'bg-ink-900 text-white' : 'text-zinc-500')} aria-label="List view"><List className="size-4" /></button>
+      <Header back="/count" title={a.title || a.code} sub={`${a.code}${a.type === 'RECOUNT' ? ' · Recount' : ''} · ${a.locationCode} · ${a.sessionCode}`} />
+      <main className={clsx('cnt-main is-counting', readOnly && 'is-readonly')}>
+        {readOnly && <Notice tone="warning">{a.status === 'SUBMITTED' ? 'Already submitted.' : 'The deadline has passed. Ask Finance to extend it — your saved counts are kept.'}</Notice>}
+
+        <div className="cnt-status">
+          <div className="cnt-status-row">
+            <span className="cnt-status-count"><b>{countedN}</b> of {items.length} counted</span>
+            <span className={clsx('cnt-due', urgent && 'is-urgent')}><Clock className="size-3.5" />Due {relTime(a.deadlineAt)}</span>
+          </div>
+          <Progress value={countedN} max={items.length} />
+          <div className="cnt-modes" role="tablist" aria-label="How to count">
+            <button role="tab" aria-selected={mode === 'focus'} onClick={() => switchMode('focus')} className={clsx('cnt-mode', mode === 'focus' && 'is-on')}><Square className="size-4" />One by one</button>
+            <button role="tab" aria-selected={mode === 'list'} onClick={() => switchMode('list')} className={clsx('cnt-mode', mode === 'list' && 'is-on')}><List className="size-4" />Whole list</button>
           </div>
         </div>
 
         {mode === 'focus' && it && v && (
-          <div className="tile animate-in overflow-hidden" key={it.id}>
-            <div className="border-b border-line bg-zinc-50 px-5 py-3">
-              <div className="flex items-center justify-between text-xs text-zinc-500">
+          <div className="tile cnt-item animate-in" key={it.id}>
+            <div className="cnt-item-where">
+              <div className="cnt-item-position">
                 <span>Material {idx + 1} of {items.length}</span>
-                {it.attempt > 1 && <StatusPill status="RECOUNT" label={`Attempt ${it.attempt}`} />}
+                {it.attempt > 1 && <StatusPill status="RECOUNT" label={`Count ${it.attempt}`} />}
               </div>
-              <div className="mt-2 flex items-center gap-2 text-2xl font-semibold tracking-tight"><MapPin className="size-5 text-flame-600" /><span className="mono text-[22px]">{it.rackBin || '—'}</span></div>
-              <div className="text-xs text-zinc-500">Rack & Bin · Store {it.sloc}</div>
+              <div className="cnt-item-bin"><MapPin className="cnt-item-bin-icon" /><span className="cnt-item-bin-code">{it.rackBin || '—'}</span></div>
+              <div className="cnt-item-store">Rack & Bin · Store {it.sloc}</div>
             </div>
-            <div className="px-5 py-4">
-              <div className="text-lg leading-snug font-semibold">{it.description}</div>
-              <div className="mt-1 text-[13px] text-zinc-500"><span className="mono">{it.matCode}</span> · Unit <b>{it.unit}</b></div>
-              <label className="mt-5 block">
-                <span className="label">Counted quantity ({it.unit})</span>
+            <div className="cnt-item-body">
+              <div className="cnt-item-name">{it.description}</div>
+              <div className="cnt-item-code"><span className="mono">{it.matCode}</span> · Unit <b>{it.unit}</b></div>
+
+              <label className="cnt-qty-label" htmlFor="cnt-qty">How many {it.unit} did you count?</label>
+              <div className="cnt-qty">
+                <button type="button" className="cnt-step" disabled={readOnly || !Number(v.qty)} onClick={() => step(it.id, -1)} aria-label="One less"><Minus className="size-6" /></button>
                 <input
+                  id="cnt-qty"
                   ref={inputRef}
+                  type="text"
                   inputMode="decimal"
-                  type="number"
-                  min={0}
-                  step="any"
+                  enterKeyHint={isLast ? 'done' : 'next'}
+                  autoComplete="off"
                   disabled={readOnly}
                   autoFocus
                   value={v.qty}
-                  onChange={(e) => setVal(it.id, { qty: e.target.value })}
-                  onKeyDown={(e) => e.key === 'Enter' && v.qty !== '' && nextOpen()}
-                  className="h-20 w-full rounded-2xl border-2 border-brand-500 bg-white text-center text-5xl font-semibold tracking-tight tabular-nums outline-none placeholder:text-2xl placeholder:font-normal placeholder:text-zinc-300 focus:ring-4 focus:ring-brand-100 disabled:border-zinc-200 disabled:bg-zinc-50"
-                  placeholder="Enter qty"
+                  onChange={(e) => setVal(it.id, { qty: cleanQty(e.target.value) })}
+                  onBlur={() => persist(it.id)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && v.qty !== '') { e.preventDefault(); nextOpen(); } }}
+                  className="cnt-qty-input"
+                  placeholder="0"
                 />
-              </label>
+                <button type="button" className="cnt-step" disabled={readOnly} onClick={() => step(it.id, 1)} aria-label="One more"><Plus className="size-6" /></button>
+              </div>
+
               {(showNote || v.note) ? (
-                <label className="mt-3 block">
-                  <span className="label">Note / issue</span>
-                  <textarea rows={2} className="input" disabled={readOnly} value={v.note} onChange={(e) => setVal(it.id, { note: e.target.value })} placeholder="e.g. Damaged items, found in another bin, label missing" />
+                <label className="cnt-note">
+                  <span className="label">Problem with this material</span>
+                  <textarea rows={2} className="input cnt-note-input" disabled={readOnly} value={v.note} onChange={(e) => setVal(it.id, { note: e.target.value })} onBlur={() => persist(it.id)}
+                    placeholder="e.g. Damaged items, found in another bin, label missing" />
                 </label>
               ) : !readOnly && (
-                <button onClick={() => setShowNote(true)} className="mt-3 flex items-center gap-1.5 text-[13px] font-medium text-amber-700"><MessageSquareWarning className="size-4" /> Report an issue with this item</button>
+                <button onClick={() => setShowNote(true)} className="cnt-note-link"><MessageSquareWarning className="size-4" /> Report a problem with this material</button>
               )}
-            </div>
-            <div className="grid grid-cols-[auto_1fr] gap-2 border-t border-line bg-zinc-50 p-3">
-              <Button variant="secondary" size="lg" onClick={() => go(idx - 1)} disabled={idx === 0} icon={<ChevronLeft className="size-5" />} aria-label="Previous" />
-              <Button size="lg" onClick={() => (idx === items.length - 1 ? (persist(it.id), setMode('list')) : go(idx + 1))} disabled={!readOnly && v.qty === ''}>
-                {idx === items.length - 1 ? 'Review all' : <>Save & next <ChevronRight className="size-5" /></>}
-              </Button>
             </div>
           </div>
         )}
 
         {mode === 'list' && (
-          <div className="tile divide-y divide-zinc-100 overflow-hidden">
-            {items.map((x, i) => {
-              const xv = vals[x.id];
-              return (
-                <div key={x.id} className={clsx('flex items-center gap-3 px-4 py-2.5', i === idx && 'bg-brand-50/50')}>
-                  <button onClick={() => { setIdx(i); setMode('focus'); }} className="min-w-0 flex-1 text-left">
-                    <div className="mono text-[13px] font-semibold">{x.rackBin}</div>
-                    <div className="truncate text-[13px] text-zinc-600">{x.description}</div>
-                    {xv?.note && <div className="truncate text-xs text-amber-700"><AlertTriangle className="mr-1 inline size-3" />{xv.note}</div>}
-                  </button>
-                  <input
-                    type="number" inputMode="decimal" min={0} step="any" disabled={readOnly}
-                    value={xv?.qty ?? ''} onChange={(e) => setVal(x.id, { qty: e.target.value })} onBlur={() => persist(x.id)}
-                    className={clsx('h-10 w-24 rounded-lg border px-2 text-right text-base font-semibold tabular-nums outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100', xv?.qty === '' ? 'border-amber-300 bg-amber-50' : 'border-zinc-300')}
-                  />
-                  <span className="w-8 text-xs text-zinc-500">{x.unit}</span>
-                  <span className="w-4">{xv && xv.qty !== '' && (xv.saved ? <Check className="size-4 text-emerald-600" /> : <span className="block size-2 rounded-full bg-amber-400" title="Saving…" />)}</span>
-                </div>
-              );
-            })}
-          </div>
+          <>
+            <div className="cnt-list-tools">
+              <label className="cnt-search">
+                <Search className="cnt-search-icon" />
+                <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find Rack & Bin or material" className="cnt-search-input" />
+              </label>
+              <div className="cnt-chips">
+                <button onClick={() => setOpenIds(null)} className={clsx('cnt-chip', !onlyOpen && 'is-on')}>All {items.length}</button>
+                <button onClick={() => setOpenIds(new Set(items.filter((x) => !isCounted(vals[x.id])).map((x) => x.id)))} className={clsx('cnt-chip', onlyOpen && 'is-on')}>Not counted {left}</button>
+              </div>
+            </div>
+            <div className="tile cnt-list">
+              {shown.map(({ x, i }) => {
+                const xv = vals[x.id];
+                return (
+                  <div key={x.id} className={clsx('cnt-row', i === idx && 'is-current')}>
+                    <button onClick={() => { setIdx(i); setMode('focus'); }} className="cnt-row-text">
+                      <div className="cnt-row-bin">{x.rackBin || '—'}</div>
+                      <div className="cnt-row-name">{x.description}</div>
+                      {xv?.note && <div className="cnt-row-note"><AlertTriangle className="cnt-inline-icon" />{xv.note}</div>}
+                    </button>
+                    <div className="cnt-row-qty">
+                      <input
+                        type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" disabled={readOnly} aria-label={`Quantity for ${x.rackBin}`}
+                        value={xv?.qty ?? ''} onChange={(e) => setVal(x.id, { qty: cleanQty(e.target.value) })} onBlur={() => persist(x.id)}
+                        className={clsx('cnt-row-input', !isCounted(xv) && 'is-empty')}
+                      />
+                      <span className="cnt-row-unit">{x.unit}</span>
+                    </div>
+                    <span className="cnt-row-state">{isCounted(xv) && (xv!.saved ? <Check className="size-4 text-emerald-600" /> : <span className="cnt-saving" title="Saving…" />)}</span>
+                  </div>
+                );
+              })}
+              {!shown.length && <p className="cnt-list-empty">{onlyOpen && !q ? 'Everything is counted.' : 'No material matches.'}</p>}
+              {onlyOpen && shown.length > 0 && left < (openIds?.size ?? 0) && (
+                <button className="cnt-list-refresh" onClick={() => setOpenIds(new Set(items.filter((x) => !isCounted(vals[x.id])).map((x) => x.id)))}>Hide the ones you just counted</button>
+              )}
+            </div>
+          </>
         )}
       </main>
 
       {!readOnly && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur">
-          <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-            <div className="flex-1 text-[13px] leading-tight">
-              <div className="font-medium">{items.length - countedN === 0 ? 'All materials counted' : `${items.length - countedN} left to count`}</div>
-              <div className="text-zinc-500">Saved automatically · due {relTime(a.deadlineAt)}</div>
-            </div>
-            <Button size="lg" variant="success" icon={<Send className="size-4" />} disabled={countedN < items.length} onClick={() => { if (it) persist(it.id); setConfirm(true); }}>Submit</Button>
+        <div className="cnt-bar">
+          <div className="cnt-bar-inner">
+            <div className="cnt-bar-note">{allDone ? 'All materials counted — check, then submit' : `${left} left to count · saved automatically`}</div>
+            {mode === 'focus' && it && v ? (
+              <div className={clsx('cnt-bar-actions', allDone && 'is-done')}>
+                <Button variant="secondary" size="lg" className="cnt-bar-icon" onClick={() => go(idx - 1)} disabled={idx === 0} icon={<ChevronLeft className="size-5" />} aria-label="Previous material" />
+                {allDone ? (
+                  <>
+                    <Button variant="secondary" size="lg" className="cnt-bar-icon" onClick={() => go(idx + 1)} disabled={isLast} icon={<ChevronRight className="size-5" />} aria-label="Next material" />
+                    <Button size="lg" variant="success" className="cnt-bar-main" icon={<Send className="size-4" />} onClick={() => { persist(it.id); setConfirm(true); }}>Submit counts</Button>
+                  </>
+                ) : (
+                  <Button size="lg" className="cnt-bar-main" onClick={nextOpen} disabled={v.qty === ''}>
+                    {v.qty === '' ? 'Enter the quantity' : <>Save & next <ChevronRight className="size-5" /></>}
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="cnt-bar-actions">
+                <Button size="lg" variant="success" className="cnt-bar-main" icon={<Send className="size-4" />} disabled={!allDone} onClick={() => { if (it) persist(it.id); setConfirm(true); }}>
+                  {allDone ? 'Submit counts' : `${left} still to count`}
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       )}

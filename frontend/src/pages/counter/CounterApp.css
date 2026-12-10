@@ -1,0 +1,107 @@
+@reference "../../index.css";
+
+/* Counter app: phone-first. Touch targets are at least 44px, inputs use 16px+ text
+   (so iPhones do not zoom in), and the main action lives in the bottom bar. */
+@layer components {
+  .cnt-app { @apply min-h-dvh bg-panel; }
+  .cnt-touch { @apply size-11; }
+  .cnt-inline-icon { @apply mr-1 inline size-3.5 align-[-2px]; }
+
+  /* Header */
+  .cnt-header { @apply sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur; padding-top: env(safe-area-inset-top); }
+  .cnt-header-row { @apply mx-auto flex h-15 max-w-3xl items-center gap-2.5 px-3; }
+  .cnt-header-text { @apply min-w-0 flex-1 leading-tight; }
+  .cnt-header-title { @apply truncate text-[16px] font-semibold text-zinc-900; }
+  .cnt-header-sub { @apply truncate text-[12px] text-zinc-500; }
+  .cnt-expiry { @apply bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-800; }
+
+  /* Page */
+  .cnt-main { @apply mx-auto max-w-3xl space-y-5 px-3 py-4 sm:px-4; }
+  .cnt-main.is-counting { @apply space-y-3; padding-bottom: calc(9.5rem + env(safe-area-inset-bottom)); }
+  .cnt-main.is-counting.is-readonly { @apply pb-8; }
+
+  /* Home */
+  .cnt-hello { @apply relative overflow-hidden p-5; }
+  .cnt-hello-glow { @apply pointer-events-none absolute -top-16 -right-16 size-48 rounded-full bg-brand-100/70 blur-2xl; }
+  .cnt-hello-name { @apply relative text-sm text-zinc-500; }
+  .cnt-hello-title { @apply relative mt-1 text-2xl font-semibold tracking-tight; }
+  .cnt-hello-valid { @apply relative mt-3 inline-flex items-center gap-2 rounded-lg bg-brand-50 px-2.5 py-1 text-[13px] font-medium text-brand-700; }
+  .cnt-section-title { @apply mb-2 px-1 text-xs font-semibold tracking-wide text-zinc-500 uppercase; }
+  .cnt-section-list { @apply space-y-3; }
+  .cnt-footnote { @apply pb-6 text-center text-xs text-zinc-400; }
+
+  .cnt-card { @apply p-4 transition; }
+  .cnt-card.is-tappable { @apply hover:border-brand-300 active:scale-[0.99]; }
+  .cnt-card-head { @apply flex items-start justify-between gap-3; }
+  .cnt-card-code { @apply flex items-center gap-2 text-xs text-zinc-500; }
+  .cnt-card-title { @apply mt-0.5 text-[16px] font-semibold; }
+  .cnt-card-where { @apply mt-0.5 flex items-center gap-1 text-[13px] text-zinc-500; }
+  .cnt-card-progress { @apply mt-3; }
+  .cnt-card-meta { @apply mt-1.5 flex justify-between gap-2 text-[13px] text-zinc-500; }
+  .cnt-card-meta .is-urgent { @apply font-semibold text-red-700; }
+  .cnt-card-go { @apply mt-3 flex h-11 items-center justify-center gap-1 rounded-xl bg-brand-600 text-[15px] font-semibold text-white; }
+  .cnt-card-locked { @apply mt-3 rounded-lg bg-violet-50 px-3 py-2 text-[13px] text-violet-800; }
+
+  /* Counting: status strip */
+  .cnt-status { @apply space-y-2; }
+  .cnt-status-row { @apply flex items-center justify-between gap-2 text-[14px] text-zinc-600; }
+  .cnt-status-count b { @apply text-zinc-900 tabular-nums; }
+  .cnt-due { @apply inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[12.5px] font-medium text-zinc-600 ring-1 ring-line; }
+  .cnt-due.is-urgent { @apply bg-red-50 text-red-700 ring-red-200; }
+  .cnt-modes { @apply grid grid-cols-2 gap-1 rounded-xl bg-white p-1 ring-1 ring-line; }
+  .cnt-mode { @apply flex h-10 items-center justify-center gap-2 rounded-lg text-[14px] font-medium text-zinc-500; }
+  .cnt-mode.is-on { @apply bg-ink-900 text-white; }
+
+  /* Counting: one material at a time */
+  .cnt-item { @apply overflow-hidden; }
+  .cnt-item-where { @apply border-b border-line bg-zinc-50 px-4 py-3; }
+  .cnt-item-position { @apply flex items-center justify-between text-[13px] text-zinc-500; }
+  .cnt-item-bin { @apply mt-1.5 flex items-center gap-2 text-[26px] leading-tight font-semibold tracking-tight; }
+  .cnt-item-bin-icon { @apply size-6 shrink-0 text-flame-600; }
+  .cnt-item-bin-code { @apply font-mono text-[28px] tracking-normal; }
+  .cnt-item-store { @apply text-[13px] text-zinc-500; }
+  .cnt-item-body { @apply px-4 py-4; }
+  .cnt-item-name { @apply text-[18px] leading-snug font-semibold; }
+  .cnt-item-code { @apply mt-1 text-[13px] text-zinc-500; }
+  .cnt-qty-label { @apply mt-5 mb-2 block text-[14px] font-medium text-zinc-700; }
+  .cnt-qty { @apply grid grid-cols-[3.5rem_1fr_3.5rem] gap-2; }
+  .cnt-step { @apply grid h-18 place-items-center rounded-2xl border border-line bg-white text-zinc-700 shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition active:bg-zinc-100 disabled:opacity-40; }
+  .cnt-qty-input { @apply h-18 w-full min-w-0 rounded-2xl border-2 border-brand-500 bg-white text-center text-[40px] font-semibold tracking-tight tabular-nums outline-none placeholder:text-zinc-300 focus:ring-4 focus:ring-brand-100 disabled:border-zinc-200 disabled:bg-zinc-50; }
+  .cnt-note { @apply mt-4 block; }
+  .cnt-note-input { @apply text-base; }
+  .cnt-note-link { @apply mt-4 flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-amber-700; }
+
+  /* Counting: whole list */
+  .cnt-list-tools { @apply space-y-2; }
+  .cnt-search { @apply relative block; }
+  .cnt-search-icon { @apply pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400; }
+  .cnt-search-input { @apply h-11 w-full rounded-xl border border-line bg-white pr-3 pl-9 text-base outline-none placeholder:text-zinc-400 focus:border-zinc-400; }
+  .cnt-chips { @apply flex gap-2; }
+  .cnt-chip { @apply h-9 rounded-full bg-white px-3.5 text-[13.5px] font-medium text-zinc-600 ring-1 ring-line; }
+  .cnt-chip.is-on { @apply bg-ink-900 text-white ring-ink-900; }
+  .cnt-list { @apply divide-y divide-zinc-100 overflow-hidden; }
+  .cnt-row { @apply flex items-center gap-2 px-3 py-2.5; }
+  .cnt-row.is-current { @apply bg-brand-50/50; }
+  .cnt-row-text { @apply min-w-0 flex-1 py-0.5 text-left; }
+  .cnt-row-bin { @apply font-mono text-[14px] font-semibold; }
+  .cnt-row-name { @apply line-clamp-2 text-[13.5px] leading-snug text-zinc-600; }
+  .cnt-row-note { @apply truncate text-xs text-amber-700; }
+  .cnt-row-qty { @apply flex flex-col items-center gap-0.5; }
+  .cnt-row-input { @apply h-12 w-22 rounded-xl border border-zinc-300 px-2 text-right text-lg font-semibold tabular-nums outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-zinc-50; }
+  .cnt-row-input.is-empty { @apply border-amber-300 bg-amber-50; }
+  .cnt-row-unit { @apply text-[11px] text-zinc-500; }
+  .cnt-row-state { @apply grid w-4 place-items-center; }
+  .cnt-saving { @apply block size-2 rounded-full bg-amber-400; }
+  .cnt-list-empty { @apply px-4 py-8 text-center text-sm text-zinc-500; }
+  .cnt-list-refresh { @apply block min-h-11 w-full text-center text-[13.5px] font-medium text-brand-700; }
+
+  /* Bottom bar (stays above the phone keyboard) */
+  .cnt-bar { @apply fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur; }
+  .cnt-bar-inner { @apply mx-auto max-w-3xl space-y-2 px-3 pt-2.5; padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+  .cnt-bar-note { @apply text-center text-[12.5px] text-zinc-500; }
+  .cnt-bar-actions { @apply grid grid-cols-[3.5rem_1fr] gap-2; }
+  .cnt-bar-actions.is-done { @apply grid-cols-[3.5rem_3.5rem_1fr]; }
+  .cnt-bar-actions:has(> :only-child) { @apply grid-cols-1; }
+  .cnt-bar-icon { @apply h-13 px-0; }
+  .cnt-bar-main { @apply h-13 w-full text-[16px]; }
+}

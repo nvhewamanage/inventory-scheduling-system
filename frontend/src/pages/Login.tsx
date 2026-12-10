@@ -32,7 +32,7 @@ export default function Login() {
     }
   };
 
-  const field = 'h-12 w-full rounded-xl border border-[#ecdcd0] bg-[#fffaf6] pl-11 text-[15px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-100';
+  const field = 'h-12 w-full rounded-xl border border-[#efd9d7] bg-[#fffafa] pl-11 text-[15px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#e8574f] focus:bg-white focus:ring-4 focus:ring-[#fde0de]';
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-white">
@@ -47,8 +47,8 @@ export default function Login() {
       </header>
 
       <main className="relative z-10 flex flex-1 items-start justify-center px-4 pt-[6vh] pb-10">
-        <div className="w-full max-w-[452px] overflow-hidden rounded-[20px] bg-white shadow-[0_24px_60px_-12px_rgba(120,53,15,0.22),0_2px_6px_rgba(0,0,0,0.04)] ring-1 ring-[#f1e4da]">
-          <div className="h-1.5 bg-gradient-to-r from-[#f8b27a] via-brand-500 to-[#c2410c]" />
+        <div className="w-full max-w-[452px] overflow-hidden rounded-[20px] bg-white shadow-[0_24px_60px_-12px_rgba(127,29,29,0.22),0_2px_6px_rgba(0,0,0,0.04)] ring-1 ring-[#f3e1df]">
+          <div className="h-1.5 bg-gradient-to-r from-[#ef8a85] via-[#DA251C] to-[#a81b14]" />
           <div className="px-8 pt-8 pb-8 sm:px-10">
             <h1 className="text-[30px] leading-tight font-bold tracking-tight text-zinc-900">Welcome back</h1>
             <p className="mt-1.5 text-[15px] text-zinc-600">Sign in to continue to the inventory control system.</p>
@@ -73,20 +73,20 @@ export default function Login() {
               </label>
 
               <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-zinc-700 select-none">
-                <input type="checkbox" className="size-[18px] rounded accent-brand-600" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                <input type="checkbox" className="size-[18px] rounded accent-[#DA251C]" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
                 Remember me on this device
               </label>
 
               <ErrorBox error={error} />
 
               <button type="submit" disabled={busy}
-                className="flex h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#ea580c] to-[#c2410c] text-[16px] font-semibold text-white shadow-[0_10px_24px_-8px_rgba(194,65,12,0.65)] transition hover:brightness-105 active:translate-y-px disabled:opacity-60 disabled:shadow-none">
+                className="flex h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#DA251C] to-[#b01e17] text-[16px] font-semibold text-white shadow-[0_10px_24px_-8px_rgba(218,37,28,0.6)] transition hover:brightness-105 active:translate-y-px disabled:opacity-60 disabled:shadow-none">
                 {busy ? <Loader2 className="size-5 animate-spin" /> : <>Sign in <ArrowRight className="size-[18px]" /></>}
               </button>
             </form>
           </div>
-          <div className="flex items-start gap-3 border-t border-[#f3e7de] bg-[#fdf6f0] px-8 py-4 text-[14px] text-zinc-600 sm:px-10">
-            <CircleHelp className="mt-0.5 size-[18px] shrink-0 text-brand-600" />
+          <div className="flex items-start gap-3 border-t border-[#f4e2e0] bg-[#fdf6f5] px-8 py-4 text-[14px] text-zinc-600 sm:px-10">
+            <CircleHelp className="mt-0.5 size-[18px] shrink-0 text-[#DA251C]" />
             Need help signing in? Contact the Finance Department.
           </div>
         </div>
@@ -100,16 +100,16 @@ export default function Login() {
   );
 }
 
-/** Warm gradient wash, flowing contour lines, dot grid and a faded emblem watermark. Decorative only. */
+/** The background behind the sign-in box. Just decoration. */
 function Backdrop() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0">
       {/* colour wash */}
-      <div className="absolute inset-0 bg-[radial-gradient(55%_50%_at_62%_0%,rgba(249,115,22,0.62),transparent_70%),radial-gradient(40%_45%_at_100%_8%,rgba(234,88,12,0.8),transparent_70%),radial-gradient(55%_45%_at_12%_18%,rgba(253,186,140,0.7),transparent_70%),radial-gradient(45%_30%_at_95%_38%,rgba(251,146,120,0.45),transparent_70%),radial-gradient(40%_30%_at_3%_52%,rgba(244,163,190,0.45),transparent_70%)]" />
-      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 1440 900" preserveAspectRatio="none"><path d="M0 540 L1440 440 L1440 900 L0 900 Z" fill="white" fillOpacity="0.92" /><path d="M0 470 L1440 380 L1440 440 L0 540 Z" fill="#fdeee4" fillOpacity="0.55" /></svg>
+      <div className="absolute inset-0 bg-[radial-gradient(55%_50%_at_62%_0%,rgba(218,37,28,0.55),transparent_70%),radial-gradient(40%_45%_at_100%_8%,rgba(190,28,22,0.75),transparent_70%),radial-gradient(55%_45%_at_12%_18%,rgba(248,168,162,0.65),transparent_70%),radial-gradient(45%_30%_at_95%_38%,rgba(240,120,112,0.4),transparent_70%),radial-gradient(40%_30%_at_3%_52%,rgba(236,150,160,0.4),transparent_70%)]" />
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 1440 900" preserveAspectRatio="none"><path d="M0 540 L1440 440 L1440 900 L0 900 Z" fill="white" fillOpacity="0.92" /><path d="M0 470 L1440 380 L1440 440 L0 540 Z" fill="#fdecea" fillOpacity="0.55" /></svg>
 
       {/* dot grid */}
-      <div className="absolute inset-x-0 top-[44%] h-[40%] bg-[radial-gradient(rgba(194,65,12,0.16)_1px,transparent_1.2px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
+      <div className="absolute inset-x-0 top-[44%] h-[40%] bg-[radial-gradient(rgba(218,37,28,0.16)_1px,transparent_1.2px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
 
       {/* contour lines */}
       <svg className="absolute inset-x-0 top-[6%] h-[60%] w-full" viewBox="0 0 1440 520" preserveAspectRatio="none" fill="none">

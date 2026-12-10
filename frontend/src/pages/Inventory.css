@@ -1,0 +1,72 @@
+@reference "../index.css";
+
+/* Material list: laid out like the CPSTL INVENTORY sheet, plus the latest count result. */
+@layer components {
+  /* Tiles showing what happened after counting; clicking one filters the list */
+  .update-overview { @apply mb-4 grid gap-2.5 sm:grid-cols-3 xl:grid-cols-5; }
+  .update-tile { @apply flex flex-col gap-1 rounded-xl border border-line bg-white px-4 py-3 text-left transition hover:border-zinc-300; }
+  .update-tile.is-active { @apply border-brand-500 ring-1 ring-brand-500; }
+  .update-tile-head { @apply flex items-center gap-2 text-[13px] font-medium text-zinc-600; }
+  .update-tile-icon { @apply size-4 shrink-0 text-zinc-400; }
+  .update-tile.tone-updated .update-tile-icon { @apply text-emerald-600; }
+  .update-tile.tone-checked .update-tile-icon { @apply text-blue-600; }
+  .update-tile.tone-progress .update-tile-icon { @apply text-amber-600; }
+  .update-tile-value { @apply text-2xl leading-tight font-semibold text-zinc-900 tabular-nums; }
+  .update-tile-hint { @apply text-[12px] text-zinc-500; }
+
+  /* Filters */
+  .inventory-filters { @apply mb-3 flex flex-wrap items-center gap-2; }
+  .inventory-store { @apply w-auto min-w-[260px]; }
+  .inventory-search { @apply w-full max-w-[380px]; }
+  .inventory-filters-spacer { @apply flex-1; }
+
+  /* Selection bar (only while choosing rows for a document) */
+  .selection-bar { @apply sticky top-16 z-10 mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-ink-900 px-4 py-2.5 text-sm text-white shadow-lg; }
+  .selection-bar-link { @apply text-zinc-300 underline-offset-2 hover:underline; }
+  .selection-bar-spacer { @apply flex-1; }
+
+  /* Sheet table: same columns and order as the Excel file */
+  .sheet-scroll { @apply max-h-[66vh] overflow-auto; }
+  .sheet { @apply w-full border-collapse bg-white text-left text-[13px]; }
+  .sheet thead th { @apply sticky top-0 z-10 border-b border-zinc-300 bg-[#f7f7f8] px-2.5 py-2 text-[12.5px] font-semibold whitespace-nowrap text-zinc-800; }
+  .sheet thead th + th { @apply border-l border-zinc-200; }
+  .sheet tbody td { @apply border-b border-zinc-100 px-2.5 py-1.5 align-middle whitespace-nowrap text-zinc-800; }
+  .sheet tbody td + td { @apply border-l border-zinc-100; }
+  .sheet tbody tr:hover td { @apply bg-zinc-50; }
+  .sheet tbody tr.selected td { @apply bg-brand-50/70; }
+  .sheet tbody tr.is-inactive td { @apply text-zinc-400; }
+  .sheet tbody tr.is-clickable { @apply cursor-pointer; }
+  .sheet .col-check { @apply w-8; }
+  .sheet .col-ser { @apply text-right text-zinc-500 tabular-nums; }
+  .sheet .col-desc { @apply max-w-[250px] truncate; }
+  .sheet .col-result { @apply min-w-[160px] whitespace-normal; }
+  .sheet .col-count { @apply bg-[#fbfbf7]; }
+  .sheet .col-empty { @apply text-zinc-300; }
+  .sheet .col-short.has-diff { @apply font-semibold text-red-600; }
+  .sheet .col-short.is-zero { @apply text-emerald-700; }
+  .sheet .col-actions { @apply w-10 text-right; }
+  .sheet-check { @apply size-4 accent-brand-600; }
+  .inactive-tag { @apply ml-2; }
+
+  /* Latest count result cell */
+  .result { @apply flex flex-col gap-0.5; }
+  .result-meta { @apply text-[11.5px] text-zinc-500; }
+  .result-none { @apply text-[12px] text-zinc-400; }
+  .result-lock { @apply inline-flex items-center gap-1 text-[11.5px] font-medium whitespace-nowrap text-amber-700 hover:underline; }
+  .result-lock-icon { @apply size-3; }
+
+  .sheet-footer { @apply flex flex-wrap items-center justify-between border-t border-line; }
+  .sheet-footer-value { @apply px-4 text-[13px] text-zinc-500; }
+  .sheet-footer-value b { @apply text-zinc-800; }
+
+  /* Record modal */
+  .record-form { @apply grid grid-cols-2 gap-3; }
+  .record-form .is-wide { @apply col-span-2; }
+  .record-lock { @apply mb-3; }
+
+  /* Document modal */
+  .doc-form { @apply space-y-3; }
+  .doc-formats { @apply grid grid-cols-2 gap-2; }
+  .doc-format { @apply rounded-lg border border-zinc-300 px-3 py-2.5 text-sm font-medium text-zinc-600; }
+  .doc-format.is-active { @apply border-brand-500 bg-brand-50 text-brand-700; }
+}

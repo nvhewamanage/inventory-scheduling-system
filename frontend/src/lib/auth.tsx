@@ -9,6 +9,8 @@ export interface User {
   role: { id: number; code: RoleCode; name: string };
   permissions: string[];
   locationIds: number[] | null;
+  /** Branches the user is linked to, even with company-wide access (an Accountant's own branches). */
+  branchIds: number[];
   isTemporary: boolean;
   mustChangePassword: boolean;
   validUntil: string | null;

@@ -1,7 +1,6 @@
 /**
- * Core counting workflow — every state change of sessions, assignments, counts,
- * recounts, discrepancies and approvals goes through here so rules are enforced
- * in one place.
+ * The counting rules. Every change to a stock count, assignment, count, recount,
+ * difference or approval goes through this file, so the rules live in one place.
  */
 import { PoolConnection } from 'mysql2/promise';
 import { exec, inList, one, q, tx } from '../db/pool';
@@ -53,10 +52,14 @@ export interface SessionInput {
   scheduledStartAt?: Date | null;
   plannedEndAt?: Date | null;
   accountantId?: number | null;
+  /** Take the whole material list of every selected store (records already in another open count are skipped). */
+  includeAllMaterials?: boolean;
 }
 
-/** The responsible Accountant must be an active Accountant account. */
-async function assertAccountant(conn: PoolConnection, accountantId: number) {
+/**
+ * The Accountant in charge has to be an active Accountant who is linked to the branch.
+ */
+async function assertAccountant(conn: PoolConnection, accountantId: number, locationId: number) {
   const a = await one<any>(
     `SELECT u.user_id, u.full_name, u.status, r.role_code FROM users u JOIN roles r ON r.role_id = u.role_id WHERE u.user_id = ?`,
     [accountantId],
@@ -64,6 +67,11 @@ async function assertAccountant(conn: PoolConnection, accountantId: number) {
   );
   if (!a || a.role_code !== 'ACCOUNTANT') throw badRequest('The selected person is not an Accountant');
   if (a.status !== 'ACTIVE') throw badRequest(`${a.full_name}'s account is not active`);
+  const branches = await q<any>('SELECT location_id FROM user_locations WHERE user_id = ?', [accountantId], conn);
+  // An Accountant only sees their own branches, so one from another branch couldn't follow this count.
+  if (!branches.some((b) => b.location_id === locationId)) {
+    throw badRequest(`${a.full_name} does not work for this branch. Choose one of the branch's accountants.`);
+  }
   return a;
 }
 
@@ -75,7 +83,7 @@ export async function createSession(user: Actor, input: SessionInput) {
   assertLocation(user, input.locationId);
   assertSchedule(input.scheduledStartAt, input.plannedEndAt);
   return tx(async (conn) => {
-    const accountant = input.accountantId ? await assertAccountant(conn, input.accountantId) : null;
+    const accountant = input.accountantId ? await assertAccountant(conn, input.accountantId, input.locationId) : null;
     const stores = await q<any>(
       `SELECT store_id FROM stores WHERE location_id = ? AND store_id IN (${inList(input.storeIds)})`,
       [input.locationId, ...input.storeIds],
@@ -91,18 +99,49 @@ export async function createSession(user: Actor, input: SessionInput) {
     const code = `SC-${new Date().getFullYear()}-${pad(r.insertId)}`;
     await exec('UPDATE stock_count_sessions SET session_code = ? WHERE session_id = ?', [code, r.insertId], conn);
     await conn.query('INSERT INTO session_stores (session_id, store_id) VALUES ?', [input.storeIds.map((s) => [r.insertId, s])]);
+
+    // Whole store lists: every active record of the selected stores, in source Rack & Bin order.
+    let added = 0;
+    let skipped = 0;
+    if (input.includeAllMaterials) {
+      const inStores = await one<any>(
+        `SELECT COUNT(*) n FROM stock_records WHERE status = 'ACTIVE' AND store_id IN (${inList(input.storeIds)})`,
+        input.storeIds,
+        conn,
+      );
+      const ins = await exec(
+        `INSERT INTO session_items (session_id, stock_record_id, seq_no, book_qty, unit_price, active_lock)
+         SELECT ?, sr.stock_record_id, sr.sort_order, sr.book_balance, sr.unit_price, sr.stock_record_id
+           FROM stock_records sr
+           LEFT JOIN session_items lk ON lk.active_lock = sr.stock_record_id
+          WHERE sr.status = 'ACTIVE' AND lk.session_item_id IS NULL AND sr.store_id IN (${inList(input.storeIds)})
+          ORDER BY sr.store_id, sr.sort_order`,
+        [r.insertId, ...input.storeIds],
+        conn,
+      );
+      added = ins.affectedRows;
+      skipped = Number(inStores.n) - added;
+      if (!added) {
+        throw conflict(Number(inStores.n)
+          ? 'Every material in the selected store(s) is already in another open stock count. Close that count first or choose other stores.'
+          : 'The selected store(s) have no active materials to count.');
+      }
+      await refreshSessionStatus(conn, r.insertId);
+    }
+
     await audit(user, {
-      action: 'SESSION_CREATE', entityType: 'session', entityId: r.insertId, summary: `Created session ${code} – ${input.name}`,
-      details: { scheduledStart: input.scheduledStartAt ?? null, plannedEnd: input.plannedEndAt ?? null, accountant: accountant?.full_name ?? null },
+      action: 'SESSION_CREATE', entityType: 'session', entityId: r.insertId,
+      summary: `Created session ${code} – ${input.name}${input.includeAllMaterials ? ` (${added} materials)` : ''}`,
+      details: { scheduledStart: input.scheduledStartAt ?? null, plannedEnd: input.plannedEndAt ?? null, accountant: accountant?.full_name ?? null, materials: added, skippedInOtherCounts: skipped },
     }, conn);
     if (accountant && accountant.user_id !== user.id) {
       await notify([accountant.user_id], {
-        type: 'SESSION_ASSIGNED', title: 'You are the accountant for a stock count',
-        message: `${code} – ${input.name}${input.scheduledStartAt ? `, scheduled for ${input.scheduledStartAt.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}.`,
-        link: `/sessions/${r.insertId}`,
+        type: 'SESSION_ASSIGNED', title: 'New material list to divide among Counters',
+        message: `${code} – ${input.name}${added ? `: ${added} materials` : ''}${input.scheduledStartAt ? `, scheduled for ${input.scheduledStartAt.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}. Choose the Counters to split the list.`,
+        link: `/sessions/${r.insertId}?tab=assignments`,
       }, conn);
     }
-    return { sessionId: r.insertId, sessionCode: code };
+    return { sessionId: r.insertId, sessionCode: code, added, skipped };
   });
 }
 
@@ -116,7 +155,7 @@ export async function updateSession(
   return tx(async (conn) => {
     const s = await lockSession(conn, sessionId, user);
     assertOpen(s);
-    const accountant = input.accountantId ? await assertAccountant(conn, input.accountantId) : null;
+    const accountant = input.accountantId ? await assertAccountant(conn, input.accountantId, s.location_id) : null;
     await exec(
       'UPDATE stock_count_sessions SET session_name = ?, notes = ?, scheduled_start_at = ?, planned_end_at = ?, accountant_id = ? WHERE session_id = ?',
       [input.name, input.notes ?? null, input.scheduledStartAt ?? null, input.plannedEndAt ?? null, input.accountantId ?? null, sessionId],
@@ -297,13 +336,64 @@ export async function activateAssignment(conn: PoolConnection, assignmentId: num
   return true;
 }
 
+function assertWindow(startAt: Date, deadlineAt: Date) {
+  if (deadlineAt <= startAt) throw badRequest('Deadline must be after the start time');
+  if (deadlineAt <= new Date()) throw badRequest('Deadline must be in the future');
+}
+
 export async function createAssignment(user: Actor, sessionId: number, input: AssignmentInput) {
   if (!input.sessionItemIds.length) throw badRequest('Select at least one material');
-  if (input.deadlineAt <= input.startAt) throw badRequest('Deadline must be after the start time');
-  if (input.deadlineAt <= new Date()) throw badRequest('Deadline must be in the future');
+  assertWindow(input.startAt, input.deadlineAt);
   return tx(async (conn) => {
     const s = await lockSession(conn, sessionId, user);
     assertOpen(s);
+    return insertAssignment(conn, user, s, input);
+  });
+}
+
+/**
+ * Split all unassigned materials of a session evenly among the chosen Counters.
+ * The list keeps its Rack & Bin order and is cut into consecutive blocks whose sizes
+ * differ by at most one, so each Counter walks one continuous stretch of racks.
+ */
+export async function splitAssignments(user: Actor, sessionId: number, input: { counterIds: number[]; startAt: Date; deadlineAt: Date }) {
+  const counterIds = [...new Set(input.counterIds)];
+  if (!counterIds.length) throw badRequest('Choose at least one Counter');
+  assertWindow(input.startAt, input.deadlineAt);
+  return tx(async (conn) => {
+    const s = await lockSession(conn, sessionId, user);
+    assertOpen(s);
+    const items = await q<any>(
+      `SELECT si.session_item_id FROM session_items si
+         JOIN stock_records sr ON sr.stock_record_id = si.stock_record_id JOIN stores st ON st.store_id = sr.store_id
+        WHERE si.session_id = ? AND si.item_status = 'UNASSIGNED'
+        ORDER BY st.sloc_code, si.seq_no, si.session_item_id`,
+      [sessionId],
+      conn,
+    );
+    if (!items.length) throw conflict('Every material in this stock count is already assigned');
+    if (counterIds.length > items.length) throw badRequest(`Only ${items.length} material(s) are left — choose at most ${items.length} Counter(s)`);
+    const base = Math.floor(items.length / counterIds.length);
+    const extra = items.length % counterIds.length;
+    const created: { assignmentId: number; assignmentCode: string; counterId: number; items: number }[] = [];
+    let at = 0;
+    for (const [i, counterId] of counterIds.entries()) {
+      const size = base + (i < extra ? 1 : 0);
+      const block = items.slice(at, at + size).map((x) => x.session_item_id);
+      at += size;
+      const r = await insertAssignment(conn, user, s, {
+        counterId, sessionItemIds: block, startAt: input.startAt, deadlineAt: input.deadlineAt, type: 'FIRST',
+        title: `Part ${i + 1} of ${counterIds.length}`,
+      });
+      created.push({ ...r, counterId, items: block.length });
+    }
+    return { total: items.length, assignments: created };
+  });
+}
+
+async function insertAssignment(conn: PoolConnection, user: Actor, s: any, input: AssignmentInput) {
+  const sessionId = s.session_id;
+  {
     const counter = await assertCounter(conn, input.counterId, input.startAt);
     const ids = [...new Set(input.sessionItemIds)];
     const items = await q<any>(
@@ -369,7 +459,7 @@ export async function createAssignment(user: Actor, sessionId: number, input: As
       }, conn);
     }
     return { assignmentId: r.insertId, assignmentCode: code };
-  });
+  }
 }
 
 export async function updateAssignment(user: Actor, assignmentId: number, input: { startAt?: Date; deadlineAt?: Date; counterId?: number }) {

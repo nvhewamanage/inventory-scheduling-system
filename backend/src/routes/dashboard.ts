@@ -29,7 +29,8 @@ r.get('/dashboard/summary', requirePerm('dashboard.view'), async (req, res) => {
     ),
     q<any>(
       `SELECT s.session_id AS id, s.session_code AS code, s.session_name AS name, s.status, l.location_code AS locationCode, l.location_name AS locationName,
-              s.started_at AS startedAt,
+              s.started_at AS startedAt, s.scheduled_start_at AS scheduledStartAt, s.accountant_id AS accountantId,
+              (SELECT full_name FROM users cu WHERE cu.user_id = s.created_by) AS createdBy,
               COUNT(si.session_item_id) AS total,
               SUM(si.item_status IN ('COUNTED','DISCREPANCY','RECOUNT','PENDING_APPROVAL','VERIFIED','ADJUSTED')) AS counted,
               SUM(si.item_status IN ('VERIFIED','ADJUSTED')) AS done,

@@ -1,0 +1,173 @@
+@reference "../index.css";
+
+/* Shared building blocks (buttons, cards, modals…). Kept in the components layer so a
+   utility passed through `className` by a page (e.g. "w-full", "mt-3") still wins. */
+@layer components {
+  /* Button */
+  .btn { @apply inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition active:translate-y-px disabled:pointer-events-none disabled:opacity-45; }
+  .btn-sm { @apply h-8 px-2.5 text-[13px]; }
+  .btn-lg { @apply h-11 px-5 text-[15px]; }
+  .btn-primary { @apply bg-ink-900 text-white shadow-sm hover:bg-ink-800; }
+  .btn-accent { @apply bg-brand-500 text-white shadow-sm hover:bg-brand-600; }
+  .btn-secondary { @apply border border-line bg-white text-zinc-700 shadow-[0_1px_1px_rgba(0,0,0,0.04)] hover:bg-zinc-50; }
+  .btn-ghost { @apply text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900; }
+  .btn-danger { @apply bg-red-600 text-white shadow-sm hover:bg-red-700; }
+  .btn-success { @apply bg-emerald-600 text-white shadow-sm hover:bg-emerald-700; }
+  .btn-spinner { @apply size-4 animate-spin; }
+
+  /* Form controls */
+  .field { @apply block; }
+  .field-error { @apply mt-1 block text-xs text-red-600; }
+  .field-hint { @apply mt-1 block text-xs text-zinc-500; }
+  select.input { @apply pr-8; }
+  .search-box { @apply relative; }
+  .search-box-icon { @apply pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400; }
+  .search-box .input { @apply pl-9; }
+
+  /* Row of filter buttons on a grey strip; the chosen one is white */
+  .segmented { @apply inline-flex flex-wrap gap-0.5 rounded-xl bg-zinc-100 p-1; }
+  .segmented-option { @apply rounded-lg px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-zinc-500 transition hover:text-zinc-800; }
+  .segmented-option.is-active { @apply bg-white text-zinc-900 shadow-[0_1px_2px_rgba(0,0,0,0.08)] hover:text-zinc-900; }
+  .segmented-count { @apply ml-1.5 text-zinc-400 tabular-nums; }
+  .segmented-option.is-active .segmented-count { @apply text-zinc-500; }
+
+  /* Card */
+  .card-head { @apply flex items-start justify-between gap-3 px-5 pt-4 pb-3; }
+  .card-heading { @apply min-w-0; }
+  .card-title { @apply flex items-center gap-2 text-[15px] font-semibold text-zinc-900; }
+  .card-title-icon { @apply text-zinc-700; }
+  .card-subtitle { @apply mt-0.5 text-[13px] text-zinc-500; }
+  .card-actions { @apply flex shrink-0 items-center gap-2; }
+  .card-body { @apply px-5 pb-5; }
+  .card-body.no-head { @apply pt-5; }
+  /* Unpadded body: a white inset panel (tables, lists) */
+  .card-inset { @apply mx-3 mb-3 overflow-hidden rounded-xl border border-line bg-white; }
+  .card-inset.no-head { @apply mt-3; }
+
+  /* Page header / section title */
+  .page-header { @apply mb-6 flex flex-wrap items-end justify-between gap-4; }
+  .page-header-text { @apply min-w-0; }
+  .page-back { @apply mb-2 inline-flex items-center gap-1 text-[13px] font-medium text-zinc-500 hover:text-zinc-800; }
+  .page-eyebrow { @apply mb-1 text-[12.5px] font-medium text-zinc-500; }
+  .page-title { @apply text-[22px] font-semibold tracking-tight text-zinc-900; }
+  .page-description { @apply mt-1 max-w-3xl text-sm text-zinc-500; }
+  .page-actions { @apply flex flex-wrap items-center gap-2; }
+  .section-title { @apply mb-3 flex items-center justify-between gap-3; }
+  .section-title h2 { @apply text-lg font-semibold tracking-tight text-zinc-900; }
+
+  /* Stat tile */
+  .stat { @apply flex h-full flex-col gap-2.5 p-4 transition; }
+  .stat.is-link { @apply hover:border-zinc-300 hover:shadow-[0_2px_8px_rgba(0,0,0,0.04)]; }
+  .stat-head { @apply flex items-center gap-2; }
+  .stat-icon { @apply text-zinc-700 [&>svg]:size-4; }
+  .stat-label { @apply truncate text-[13.5px] font-medium text-zinc-700; }
+  .stat-chip { @apply rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums; }
+  .stat-row { @apply flex items-end justify-between gap-3; }
+  .stat-value { @apply text-[30px] leading-none font-semibold tracking-tight text-zinc-900 tabular-nums; }
+  .stat-unit { @apply ml-1 text-sm font-medium text-zinc-500; }
+  .stat-sub { @apply text-[12.5px] text-zinc-500; }
+
+  /* Status pill and badge: colour comes from a tone class */
+  .pill { @apply inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-medium whitespace-nowrap; }
+  .badge { @apply inline-flex items-center rounded-md px-1.5 py-0.5 text-[11.5px] font-medium; }
+  .tone-neutral { @apply bg-zinc-100 text-zinc-600; }
+  .tone-info { @apply bg-blue-50 text-blue-700; }
+  .tone-good { @apply bg-emerald-50 text-emerald-700; }
+  .tone-warning { @apply bg-amber-50 text-amber-700; }
+  .tone-serious { @apply bg-orange-50 text-orange-700; }
+  .tone-critical { @apply bg-red-50 text-red-700; }
+  .tone-violet { @apply bg-violet-50 text-violet-700; }
+  .tone-brand { @apply bg-brand-50 text-brand-700; }
+  .dot { @apply inline-block size-2 shrink-0 rounded-full; }
+
+  /* Progress bar (fill width is set inline: it is data) */
+  .progress { @apply h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/70; }
+  .progress-fill { @apply h-full rounded-full bg-brand-500 transition-all; }
+  .progress-fill.good { @apply bg-emerald-500; }
+  .progress-fill.ink { @apply bg-ink-800; }
+
+  /* Loading / empty / error states */
+  .spinner { @apply size-5 animate-spin text-zinc-400; }
+  .loading { @apply flex items-center justify-center gap-2 py-16 text-sm text-zinc-500; }
+  .empty { @apply flex flex-col items-center justify-center bg-white px-6 py-14 text-center; }
+  .empty-icon { @apply mb-3 grid size-11 place-items-center rounded-xl border border-line bg-zinc-50 text-zinc-500; }
+  .empty-title { @apply text-sm font-semibold text-zinc-800; }
+  .empty-text { @apply mt-1 max-w-sm text-[13px] text-zinc-500; }
+  .empty-action { @apply mt-4; }
+  .error-box { @apply flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800; }
+  .error-box-icon { @apply mt-0.5 size-4 shrink-0; }
+
+  .notice { @apply flex items-start gap-2.5 rounded-xl border border-line bg-white px-3.5 py-2.5 text-[13px] text-zinc-700; }
+  .notice-icon { @apply mt-0.5 shrink-0 text-zinc-400; }
+  .notice.warning { @apply border-amber-200 bg-amber-50 text-amber-900; }
+  .notice.good { @apply border-emerald-200 bg-emerald-50 text-emerald-900; }
+  .notice.warning .notice-icon, .notice.good .notice-icon { @apply text-current; }
+
+  /* Modal */
+  .modal-backdrop { @apply fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-zinc-950/30 p-4 pt-[8vh] backdrop-blur-[2px]; }
+  .modal { @apply w-full max-w-lg rounded-2xl bg-white shadow-2xl ring-1 ring-zinc-900/5; }
+  .modal.modal-sm { @apply max-w-md; }
+  .modal.modal-lg { @apply max-w-2xl; }
+  .modal.modal-xl { @apply max-w-5xl; }
+  .modal.modal-full { @apply max-w-[min(1360px,96vw)]; }
+  .modal.modal-full .modal-body { @apply max-h-none pb-5; } /* content scrolls itself */
+  .modal-head { @apply flex items-start justify-between gap-4 px-6 pt-5 pb-3; }
+  .modal-title { @apply text-base font-semibold text-zinc-900; }
+  .modal-description { @apply mt-0.5 text-[13px] text-zinc-500; }
+  .modal-close { @apply size-8; }
+  .modal-body { @apply max-h-[70vh] overflow-y-auto px-6 py-3; }
+  .modal-footer { @apply flex justify-end gap-2 px-6 pt-3 pb-5; }
+  .modal-footer-count { @apply mr-auto self-center text-[13px] text-zinc-500; }
+  .confirm-text { @apply text-sm text-zinc-600; }
+
+  /* Tabs */
+  .tabs { @apply mb-5 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]; }
+  .tab { @apply -mb-px flex items-center gap-2 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium whitespace-nowrap text-zinc-500 transition hover:text-zinc-800; }
+  .tab.is-active { @apply border-ink-900 text-zinc-900; }
+  .tab-count { @apply rounded-md bg-zinc-100 px-1.5 text-[11px] font-semibold text-zinc-500 tabular-nums; }
+  .tab.is-active .tab-count { @apply bg-brand-50 text-brand-700; }
+
+  /* Pager */
+  .pager { @apply flex items-center justify-between gap-3 px-4 py-3 text-[13px] text-zinc-500; }
+  .pager-controls { @apply flex items-center gap-2; }
+  .pager-btn { @apply size-8 disabled:opacity-40; }
+
+  /* Toasts */
+  .toasts { @apply pointer-events-none fixed right-4 bottom-4 z-[60] flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2; }
+  .toast { @apply pointer-events-auto flex gap-3 rounded-xl border border-line bg-white px-4 py-3 text-sm shadow-xl; }
+  .toast-icon { @apply mt-0.5 size-4 shrink-0 text-brand-600; }
+  .toast-icon.good { @apply text-emerald-600; }
+  .toast-icon.critical { @apply text-red-600; }
+  .toast-text { @apply min-w-0; }
+  .toast-title { @apply font-medium text-zinc-900; }
+  .toast-body { @apply mt-0.5 text-[13px] break-words text-zinc-500; }
+
+  /* One-time sign-in details */
+  .secret { @apply rounded-xl border border-line bg-zinc-50 p-4; }
+  .secret-note { @apply text-[13px] text-zinc-600; }
+  .secret-grid { @apply mt-3 grid grid-cols-[90px_1fr] gap-y-1.5 text-sm; }
+  .secret-key { @apply text-zinc-500; }
+  .secret-password { @apply text-lg tracking-wider; }
+
+  /* Drawer (right-side detail panel; width comes from a prop utility) */
+  .drawer-backdrop { @apply fixed inset-0 z-50 flex justify-end bg-zinc-950/25 backdrop-blur-[1px]; }
+  .drawer { @apply flex h-full w-full flex-col bg-white shadow-2xl; }
+  .drawer-head { @apply flex items-start justify-between gap-4 border-b border-line px-6 py-4; }
+  .drawer-heading { @apply min-w-0; }
+  .drawer-title { @apply truncate text-base font-semibold text-zinc-900; }
+  .drawer-subtitle { @apply mt-0.5 text-[13px] text-zinc-500; }
+  .drawer-body { @apply flex-1 overflow-y-auto px-6 py-5; }
+  .drawer-footer { @apply flex justify-end gap-2 border-t border-line px-6 py-3; }
+
+  /* Label/value list in detail drawers */
+  .detail-list { @apply grid grid-cols-[150px_1fr] gap-x-4 gap-y-2.5 text-[13.5px]; }
+  .detail-list dt { @apply text-zinc-500; }
+  .detail-list dd { @apply min-w-0 text-zinc-900; }
+
+  /* Default password box */
+  .default-pw { @apply flex items-center justify-between gap-3 rounded-xl border border-line bg-zinc-50 px-3.5 py-2.5; }
+  .default-pw-caption { @apply text-[13px] text-zinc-600; }
+  .default-pw-value { @apply text-[15px] font-semibold tracking-wide text-zinc-900; }
+  .default-pw-icon { @apply size-4 shrink-0 text-zinc-400; }
+  .default-pw-note { @apply mt-1.5 text-[12.5px] text-zinc-500; }
+}

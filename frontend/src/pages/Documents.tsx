@@ -12,8 +12,8 @@ export default function Documents() {
     <>
       <PageHeader eyebrow="Inventory" title="Selected-item documents"
         description="Generate a PDF or Excel document containing only the rows you choose from the full inventory list. This is independent of stock counts and never changes data."
-        actions={<Link to="/inventory"><Button icon={<Package className="size-4" />}>Select items</Button></Link>} />
-      <div className="mb-4"><Notice>Open the <Link to="/inventory" className="font-medium underline">Material list</Link>, filter by Plant, Store, Mat Code or description, tick the rows you need (Shift-click for ranges), then press <b>Generate document</b>.</Notice></div>
+        actions={<Link to="/inventory?select=1"><Button icon={<Package className="size-4" />}>Select items</Button></Link>} />
+      <div className="mb-4"><Notice>Open the <Link to="/inventory?select=1" className="font-medium underline">Material list</Link>, choose a store or search, tick the rows you need (Shift-click for ranges), then press <b>Make document</b>.</Notice></div>
       <Card title="Document history" subtitle="Every request is recorded with requester, time, items and format" padded={false}>
         {isLoading ? <Loading /> : !data?.length ? <Empty icon={<FileText className="size-5" />} title="No documents generated yet" /> : (
           <table className="tbl">

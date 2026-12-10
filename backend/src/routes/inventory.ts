@@ -11,8 +11,20 @@ import { MATERIAL_PDF_COLUMNS, materialPdfRows, materialSheetXlsx, parseMaterial
 const r = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
 
+/**
+ * What happened to a record at its latest count (cancelled counts ignored):
+ * NOT_COUNTED · IN_PROGRESS (counted, still being checked / recounted / approved) ·
+ * CHECKED (verified, book balance unchanged) · UPDATED (book balance changed by an approved adjustment).
+ */
+const UPDATE_STATE = `CASE
+  WHEN last_si.session_item_id IS NULL THEN 'NOT_COUNTED'
+  WHEN last_si.item_status = 'ADJUSTED' THEN 'UPDATED'
+  WHEN last_si.item_status = 'VERIFIED' THEN 'CHECKED'
+  ELSE 'IN_PROGRESS' END`;
+export const UPDATE_STATES = ['NOT_COUNTED', 'IN_PROGRESS', 'CHECKED', 'UPDATED'] as const;
+
 /** Shared WHERE builder for the inventory list (also used by exports and "select all matching"). */
-function inventoryFilter(user: AuthUser, query: Record<string, unknown>) {
+function inventoryFilter(user: AuthUser, query: Record<string, unknown>, opts: { ignoreState?: boolean } = {}) {
   const sc = scopeSql(user, 's.location_id');
   let where = sc.sql;
   const params: unknown[] = [...sc.params];
@@ -21,9 +33,10 @@ function inventoryFilter(user: AuthUser, query: Record<string, unknown>) {
   if (str(query.status)) { where += ' AND sr.status = ?'; params.push(query.status); }
   if (str(query.rack)) { where += ' AND sr.rack_bin LIKE ?'; params.push(`${query.rack}%`); }
   if (str(query.q)) {
-    where += ' AND (m.mat_code LIKE ? OR m.description LIKE ?)';
-    params.push(`%${query.q}%`, `%${query.q}%`);
+    where += ' AND (m.mat_code LIKE ? OR m.description LIKE ? OR sr.rack_bin LIKE ?)';
+    params.push(`%${query.q}%`, `%${query.q}%`, `${query.q}%`);
   }
+  if (!opts.ignoreState && UPDATE_STATES.includes(query.updateState as any)) { where += ` AND ${UPDATE_STATE} = ?`; params.push(query.updateState); }
   if (query.inSession === 'none') where += ' AND lock_si.session_item_id IS NULL';
   if (query.inSession === 'any') where += ' AND lock_si.session_item_id IS NOT NULL';
   if (query.ids) {
@@ -39,13 +52,24 @@ const INVENTORY_FROM = `
   JOIN stores s ON s.store_id = sr.store_id
   JOIN locations l ON l.location_id = s.location_id
   LEFT JOIN session_items lock_si ON lock_si.active_lock = sr.stock_record_id
-  LEFT JOIN stock_count_sessions lock_s ON lock_s.session_id = lock_si.session_id`;
+  LEFT JOIN stock_count_sessions lock_s ON lock_s.session_id = lock_si.session_id
+  LEFT JOIN session_items last_si ON last_si.session_item_id = (
+    SELECT MAX(x.session_item_id) FROM session_items x JOIN stock_count_sessions xs ON xs.session_id = x.session_id
+     WHERE x.stock_record_id = sr.stock_record_id AND x.attempts > 0 AND xs.status <> 'CANCELLED')
+  LEFT JOIN stock_count_sessions last_s ON last_s.session_id = last_si.session_id
+  LEFT JOIN count_entries c1 ON c1.session_item_id = last_si.session_item_id AND c1.attempt_no = 1
+  LEFT JOIN count_entries c2 ON c2.session_item_id = last_si.session_item_id AND c2.attempt_no = last_si.attempts AND last_si.attempts >= 2`;
 
 const INVENTORY_COLS = `
   sr.stock_record_id AS id, sr.ser_no AS serNo, m.mat_code AS matCode, m.description, m.unit,
   l.location_code AS plant, s.sloc_code AS sloc, sr.rack_bin AS rackBin, sr.book_balance AS bookBalance,
   sr.unit_price AS unitPrice, sr.status, sr.sort_order AS sortOrder, sr.store_id AS storeId, s.location_id AS locationId,
-  sr.updated_at AS updatedAt, lock_s.session_id AS activeSessionId, lock_s.session_code AS activeSessionCode`;
+  sr.updated_at AS updatedAt, lock_s.session_id AS activeSessionId, lock_s.session_code AS activeSessionCode,
+  c1.counted_qty AS count1, c2.counted_qty AS count2,
+  last_si.book_qty - COALESCE(c2.counted_qty, c1.counted_qty) AS short,
+  ${UPDATE_STATE} AS updateState, last_si.item_status AS lastItemStatus, last_si.session_item_id AS lastSessionItemId,
+  last_si.book_qty AS countedBook, last_si.final_qty AS finalQty, last_si.verified_at AS checkedAt,
+  COALESCE(c2.submitted_at, c1.submitted_at) AS countedAt, last_s.session_code AS lastSessionCode`;
 
 const ORDER = 'ORDER BY l.location_code, s.sloc_code, sr.sort_order, sr.stock_record_id';
 
@@ -56,11 +80,15 @@ r.get('/stock-records', requirePerm('material.view'), async (req, res) => {
     return res.json(rows.map((x) => x.id));
   }
   const { page, pageSize, offset } = paging(req.query, 100, 2000);
-  const [rows, total] = await Promise.all([
+  const all = inventoryFilter(req.user!, req.query, { ignoreState: true });
+  const [rows, total, byState] = await Promise.all([
     q(`SELECT ${INVENTORY_COLS} ${INVENTORY_FROM} WHERE ${where} ${ORDER} LIMIT ? OFFSET ?`, [...params, pageSize, offset]),
     one<any>(`SELECT COUNT(*) n, COALESCE(SUM(sr.book_balance * sr.unit_price),0) v ${INVENTORY_FROM} WHERE ${where}`, params),
+    // how many records are in each update state, for the same filters (ignoring the state filter itself)
+    q<any>(`SELECT ${UPDATE_STATE} AS state, COUNT(*) AS n ${INVENTORY_FROM} WHERE ${all.where} GROUP BY state`, all.params),
   ]);
-  res.json({ rows, total: total.n, bookValue: total.v, page, pageSize });
+  const states = Object.fromEntries(UPDATE_STATES.map((k) => [k, Number(byState.find((b) => b.state === k)?.n ?? 0)]));
+  res.json({ rows, total: total.n, bookValue: total.v, states, page, pageSize });
 });
 
 r.get('/stock-records/racks', requirePerm('material.view', 'session.view'), async (req, res) => {
@@ -148,9 +176,20 @@ r.post('/stock-records/import', requirePerm('material.import'), upload.single('f
   if (!req.file) throw badRequest('Attach an .xls or .xlsx file');
   const commit = req.body.mode === 'commit';
   const updateBalances = req.body.updateBalances !== 'false';
+  // Uploading into one store (e.g. a Branch Manager's store page): every row goes to that store
+  const targetStoreId = Number(req.body.storeId) || null;
+  let target: any = null;
+  if (targetStoreId) {
+    target = await one<any>(
+      `SELECT s.store_id, s.sloc_code, s.store_name, l.location_code, l.location_id FROM stores s JOIN locations l ON l.location_id = s.location_id WHERE s.store_id = ?`,
+      [targetStoreId],
+    );
+    if (!target) throw notFound('Store');
+    assertLocation(req.user!, target.location_id);
+  }
   let parsed;
   try {
-    parsed = parseMaterialWorkbook(req.file.buffer);
+    parsed = parseMaterialWorkbook(req.file.buffer, { storeKnown: !!target });
   } catch (e: any) {
     throw badRequest(e.message ?? 'Could not read the workbook');
   }
@@ -164,6 +203,16 @@ r.post('/stock-records/import', requirePerm('material.import'), upload.single('f
   const storeMap = new Map(stores.map((s) => [storeKey(s.location_code, s.sloc_code), s]));
   const unknown = new Map<string, number>();
   const valid = rows.filter((row) => {
+    if (target) {
+      // blank Plant/SLoc cells take the store's; a different store's rows are refused, not moved
+      const plant = row.plant || target.location_code, sloc = row.sloc || target.sloc_code;
+      if (storeKey(plant, sloc) !== storeKey(target.location_code, target.sloc_code)) {
+        errors.push({ rowNo: row.rowNo, message: `Belongs to ${plant} / ${sloc}, not ${target.location_code} / ${target.sloc_code}` });
+        return false;
+      }
+      row.plant = target.location_code; row.sloc = target.sloc_code;
+      return true;
+    }
     const s = storeMap.get(storeKey(row.plant, row.sloc));
     if (!s) { unknown.set(`${row.plant} / ${row.sloc}`, (unknown.get(`${row.plant} / ${row.sloc}`) ?? 0) + 1); return false; }
     if (req.user!.locationIds && !req.user!.locationIds.includes(s.location_id)) {
@@ -236,7 +285,7 @@ r.post('/stock-records/import', requirePerm('material.import'), upload.single('f
     if (commit) {
       await audit(req.user!, {
         action: 'MATERIAL_IMPORT', entityType: 'import', entityId: req.file!.originalname,
-        summary: `Imported ${req.file!.originalname}: ${created} new, ${updated} updated, ${locked} skipped (locked)`,
+        summary: `Imported ${req.file!.originalname}${target ? ` into ${target.location_code} / ${target.sloc_code}` : ''}: ${created} new, ${updated} updated, ${locked} skipped (locked)`,
         details: { ...result, sample: undefined, errors: undefined },
       }, conn, req);
     } else {
@@ -254,9 +303,11 @@ r.post('/stock-records/import', requirePerm('material.import'), upload.single('f
 async function inventorySheetRows(req: Request): Promise<SheetRow[]> {
   const { where, params } = inventoryFilter(req.user!, req.query);
   const rows = await q<any>(`SELECT ${INVENTORY_COLS} ${INVENTORY_FROM} WHERE ${where} ${ORDER} LIMIT 50000`, params);
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
   return rows.map((x) => ({
     serNo: x.serNo, matCode: x.matCode, description: x.description, unit: x.unit, plant: x.plant, sloc: x.sloc,
     rackBin: x.rackBin, bookBalance: Number(x.bookBalance), unitPrice: Number(x.unitPrice),
+    count1: num(x.count1), count2: num(x.count2), short: num(x.short),
   }));
 }
 
