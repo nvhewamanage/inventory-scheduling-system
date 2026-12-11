@@ -1,116 +1,209 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { FileDown, FileText, Lock, Package, Pencil, Plus, Upload, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, CircleDashed, FileDown, FileText, Hourglass, Layers, ListChecks, Lock, Package, Pencil, Plus, RefreshCw, Upload, X } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Loading, Modal, Notice, PageHeader, Pager, SearchInput, Select, useToast } from '../components/ui';
-import { useRangeSelection } from '../components/workflow';
+import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Loading, Modal, Notice, PageHeader, Pager, SearchInput, Select, StatusPill, useToast } from '../components/ui';
+import { MaterialImport } from '../components/MaterialImport';
+import { ItemHistoryModal, useRangeSelection } from '../components/workflow';
 import { api, download, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fmtMoney, fmtNum } from '../lib/format';
+import { fmtDate, fmtMoney, fmtNum } from '../lib/format';
+import BranchMaterials from './BranchMaterials';
+import './Inventory.css';
 
+type UpdateState = '' | 'UPDATED' | 'CHECKED' | 'IN_PROGRESS' | 'NOT_COUNTED';
+
+/** The overview tiles: what happened to each material at its latest stock count. */
+const STATE_TILES: { key: UpdateState; label: string; hint: string; icon: ReactNode; tone: string }[] = [
+  { key: '', label: 'All materials', hint: 'Everything in this view', icon: <Layers className="update-tile-icon" />, tone: '' },
+  { key: 'UPDATED', label: 'Book balance updated', hint: 'Changed after an approved count', icon: <RefreshCw className="update-tile-icon" />, tone: 'tone-updated' },
+  { key: 'CHECKED', label: 'Checked, no change', hint: 'Count matched the book balance', icon: <CheckCircle2 className="update-tile-icon" />, tone: 'tone-checked' },
+  { key: 'IN_PROGRESS', label: 'Being checked', hint: 'Counted, waiting for a decision', icon: <Hourglass className="update-tile-icon" />, tone: 'tone-progress' },
+  { key: 'NOT_COUNTED', label: 'Not counted yet', hint: 'No stock count result yet', icon: <CircleDashed className="update-tile-icon" />, tone: '' },
+];
+
+/** Plain words for a count that is still being worked on. */
+const IN_PROGRESS_LABEL: Record<string, [string, 'warning' | 'critical' | 'serious' | 'violet']> = {
+  COUNTED: ['Waiting for check', 'violet'],
+  DISCREPANCY: ['Difference found', 'critical'],
+  RECOUNT: ['Recount asked', 'warning'],
+  PENDING_APPROVAL: ['Waiting for approval', 'serious'],
+  ASSIGNED: ['Being recounted', 'warning'],
+};
+
+/** The Material list page. Most people get the branch, then store, then sheet view; search results get the full list. */
 export default function Inventory() {
+  const { user } = useAuth();
+  const [params] = useSearchParams();
+  const role = user!.role.code;
+  // Office roles pick a branch, then a store, then see its sheet (that's also where lists are uploaded).
+  // Coming from the top search bar or from "Select items" on Documents shows the full searchable list instead.
+  const branchView = ['BRANCH_MANAGER', 'STOCK_MANAGER', 'HEAD', 'FINANCE_MANAGER', 'ACCOUNTANT'].includes(role) && !params.get('q') && !params.get('select');
+  return branchView ? <BranchMaterials /> : <MaterialList />;
+}
+
+function MaterialList() {
   const { can } = useAuth();
   const toast = useToast();
-  const [locationId, setLocationId] = useState('');
-  const [storeId, setStoreId] = useState('');
   const [params] = useSearchParams();
+  const [place, setPlace] = useState(''); // "loc:<id>" or "store:<id>"
   const [q, setQ] = useState(params.get('q') ?? '');
   useEffect(() => setQ(params.get('q') ?? ''), [params]);
-  const [rack, setRack] = useState('');
-  const [inSession, setInSession] = useState('');
+  const [updateState, setUpdateState] = useState<UpdateState>('');
   const [page, setPage] = useState(1);
   const [importing, setImporting] = useState(false);
   const [edit, setEdit] = useState<any>(null);
-  const [docOpen, setDocOpen] = useState(false);
+  const [historyId, setHistoryId] = useState<number | null>(null);
+  const [selecting, setSelecting] = useState(params.get('select') === '1');
+  const [doc, setDoc] = useState<number[] | null>(null);
+
   const locations = useQuery({ queryKey: ['locations'], queryFn: () => api.get<any[]>('/locations') });
-  const stores = useQuery({ queryKey: ['stores', locationId], queryFn: () => api.get<any[]>(`/stores${qs({ locationId })}`) });
-  const filters = { locationId, storeId, q, rack, inSession };
-  useEffect(() => setPage(1), [locationId, storeId, q, rack, inSession]);
+  const stores = useQuery({ queryKey: ['stores', ''], queryFn: () => api.get<any[]>('/stores') });
+  const [kind, placeId] = place.split(':');
+  const filters = { locationId: kind === 'loc' ? placeId : '', storeId: kind === 'store' ? placeId : '', q, updateState };
+  useEffect(() => setPage(1), [place, q, updateState]);
   const { data, isLoading, error } = useQuery({ queryKey: ['inventory', filters, page], queryFn: () => api.get<any>(`/stock-records${qs({ ...filters, page, pageSize: 100 })}`), placeholderData: (p) => p });
   const rows: any[] = data?.rows ?? [];
-  // selection persists across pages (for document generation)
+  const states = data?.states ?? {};
+  const allCount = Object.values(states).reduce((n: number, v: any) => n + Number(v), 0);
+
+  // row selection (only while choosing rows for an item document); persists across pages
   const { sel, toggle, setMany, clear, setSel } = useRangeSelection(useMemo(() => rows.map((r) => r.id), [rows]));
+  const matchingIds = () => api.get<number[]>(`/stock-records${qs({ ...filters, idsOnly: 1 })}`);
   const selectAllMatching = async () => {
-    const ids = await api.get<number[]>(`/stock-records${qs({ ...filters, idsOnly: 1 })}`);
+    const ids = await matchingIds();
     setSel(new Set([...sel, ...ids]));
-    toast.info(`${ids.length.toLocaleString()} matching items selected`);
+    toast.info(`${ids.length.toLocaleString()} matching materials selected`);
   };
+  const stopSelecting = () => { clear(); setSelecting(false); };
   const exp = (format: string) => download(`/stock-records/export${qs({ ...filters, format })}`).catch((e) => toast.err(e));
+  const canDoc = can('document.generate');
+  const openRow = (r: any) => {
+    if (selecting) return;
+    if (r.lastSessionItemId && can('session.view')) setHistoryId(r.lastSessionItemId);
+    else if (can('material.manage')) setEdit(r);
+  };
 
   return (
     <>
-      <PageHeader eyebrow="Inventory" title="Material list"
-        description="All stock records in CPSTL material-sheet order. The same Mat Code can appear in several stores and bins."
+      <PageHeader title="Material list"
+        description="Every material in the same layout as the CPSTL Excel sheet, with the result of its latest stock count."
         actions={<>
-          <Button variant="secondary" icon={<FileDown className="size-4" />} onClick={() => exp('xlsx')}>Export Excel</Button>
+          <Button variant="secondary" icon={<FileDown className="size-4" />} onClick={() => exp('xlsx')}>Download Excel</Button>
+          {canDoc && !selecting && <Button variant="secondary" icon={<ListChecks className="size-4" />} onClick={() => setSelecting(true)}>Select rows</Button>}
           {can('material.import') && <Button variant="secondary" icon={<Upload className="size-4" />} onClick={() => setImporting(true)}>Import Excel</Button>}
-          {can('material.manage') && <Button icon={<Plus className="size-4" />} onClick={() => setEdit({})}>Add record</Button>}
+          {can('material.manage') && <Button icon={<Plus className="size-4" />} onClick={() => setEdit({})}>Add material</Button>}
         </>} />
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Select className="w-auto" value={locationId} onChange={(e) => { setLocationId(e.target.value); setStoreId(''); }}>
-          <option value="">All plants & depots</option>
-          {locations.data?.map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
-        </Select>
-        <Select className="w-auto" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-          <option value="">All stores</option>
-          {stores.data?.map((s) => <option key={s.id} value={s.id}>{s.plant}/{s.sloc} · {s.name}</option>)}
-        </Select>
-        <Input className="w-32" value={rack} onChange={(e) => setRack(e.target.value)} placeholder="Rack prefix" />
-        <SearchInput className="w-64" value={q} onChange={setQ} placeholder="Mat code or description" />
-        <Select className="w-auto" value={inSession} onChange={(e) => setInSession(e.target.value)}>
-          <option value="">Any count status</option><option value="any">In an open count</option><option value="none">Not in a count</option>
-        </Select>
+
+      <div className="update-overview">
+        {STATE_TILES.map((t) => (
+          <button key={t.key || 'all'} type="button" onClick={() => setUpdateState(t.key)} className={clsx('update-tile', t.tone, updateState === t.key && 'is-active')}>
+            <span className="update-tile-head">{t.icon}{t.label}</span>
+            <span className="update-tile-value">{(t.key ? states[t.key] ?? 0 : allCount).toLocaleString()}</span>
+            <span className="update-tile-hint">{t.hint}</span>
+          </button>
+        ))}
       </div>
-      {sel.size > 0 && can('document.generate') && (
-        <div className="animate-in sticky top-16 z-10 mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-ink-900 px-4 py-2.5 text-sm text-white shadow-lg">
-          <b className="tabular-nums">{sel.size.toLocaleString()}</b> selected
-          <button className="text-zinc-300 underline-offset-2 hover:underline" onClick={selectAllMatching}>Select all {data?.total.toLocaleString()} matching</button>
-          <div className="flex-1" />
-          <Button size="sm" variant="secondary" icon={<X className="size-3.5" />} onClick={clear}>Clear</Button>
-          <Button size="sm" className="bg-flame-500 text-ink-950 hover:bg-flame-400" icon={<FileText className="size-3.5" />} onClick={() => setDocOpen(true)}>Generate document</Button>
+
+      <div className="inventory-filters">
+        <Select className="inventory-store" value={place} onChange={(e) => setPlace(e.target.value)}>
+          <option value="">All plants and stores</option>
+          {locations.data?.map((l) => (
+            <optgroup key={l.id} label={`${l.code} · ${l.name}`}>
+              <option value={`loc:${l.id}`}>All stores in {l.code}</option>
+              {stores.data?.filter((s) => s.locationId === l.id).map((s) => <option key={s.id} value={`store:${s.id}`}>{s.sloc} · {s.name}</option>)}
+            </optgroup>
+          ))}
+        </Select>
+        <SearchInput className="inventory-search" value={q} onChange={setQ} placeholder="Search Mat Code, description or Rack & Bin" />
+      </div>
+
+      {selecting && (
+        <div className="selection-bar animate-in">
+          <b className="tabular-nums">{sel.size.toLocaleString()}</b> selected — tick rows (Shift-click for a range)
+          <button className="selection-bar-link" onClick={selectAllMatching}>Select all {data?.total.toLocaleString()} matching</button>
+          <div className="selection-bar-spacer" />
+          <Button size="sm" variant="secondary" icon={<X className="size-3.5" />} onClick={stopSelecting}>Done</Button>
+          <Button size="sm" variant="accent" icon={<FileText className="size-3.5" />} disabled={!sel.size} onClick={() => setDoc([...sel])}>Make document</Button>
         </div>
       )}
+
       <ErrorBox error={error} />
       <Card padded={false}>
-        {isLoading ? <Loading /> : !rows.length ? <Empty icon={<Package className="size-5" />} title="No stock records match" /> : (
-          <div className="max-h-[66vh] overflow-auto scroll-thin">
-            <table className="tbl">
+        {isLoading ? <Loading /> : !rows.length ? <Empty icon={<Package className="size-5" />} title="No materials match">Try another store or clear the search.</Empty> : (
+          <div className="sheet-scroll scroll-thin">
+            <table className="sheet">
               <thead><tr>
-                {can('document.generate') && <th className="w-8"><input type="checkbox" className="size-4 accent-brand-600" checked={rows.every((r) => sel.has(r.id))} onChange={(e) => setMany(rows.map((r) => r.id), e.target.checked)} /></th>}
-                <th>Ser#</th><th>Mat Code</th><th>Description</th><th>Unit</th><th>Plant</th><th>SLoc</th><th>Rack & Bin</th><th className="num">Book Balance</th><th className="num">Unit Price</th><th>Count</th>{can('material.manage') && <th />}
+                {selecting && <th className="col-check"><input type="checkbox" className="sheet-check" checked={rows.every((r) => sel.has(r.id))} onChange={(e) => setMany(rows.map((r) => r.id), e.target.checked)} /></th>}
+                <th>Ser#</th><th>Mat Code</th><th>Description</th><th>Unit</th><th>Plant</th><th>SLoc</th><th>Rack & Bin</th>
+                <th className="num">Book Balance</th><th className="num">Unit Price</th>
+                <th className="num">1st Count</th><th className="num">2nd Count</th><th className="num">Short</th>
+                <th>Latest count result</th>{can('material.manage') && <th className="col-actions" />}
               </tr></thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} className={clsx(sel.has(r.id) && 'selected', r.status === 'INACTIVE' && 'text-zinc-400')}>
-                    {can('document.generate') && <td><input type="checkbox" className="size-4 accent-brand-600" checked={sel.has(r.id)} onClick={(e) => toggle(r.id, e.shiftKey)} readOnly /></td>}
-                    <td className="text-zinc-500 tabular-nums">{r.serNo}</td>
+                  <tr key={r.id} onClick={() => openRow(r)}
+                    className={clsx(sel.has(r.id) && 'selected', r.status === 'INACTIVE' && 'is-inactive', !selecting && (r.lastSessionItemId || can('material.manage')) && 'is-clickable')}>
+                    {selecting && <td><input type="checkbox" className="sheet-check" checked={sel.has(r.id)} onClick={(e) => { e.stopPropagation(); toggle(r.id, e.shiftKey); }} readOnly /></td>}
+                    <td className="col-ser">{r.serNo}</td>
                     <td className="mono">{r.matCode}</td>
-                    <td className="max-w-[300px] truncate">{r.description}{r.status === 'INACTIVE' && <Badge className="ml-2">inactive</Badge>}</td>
+                    <td className="col-desc" title={r.description}>{r.description}{r.status === 'INACTIVE' && <Badge className="inactive-tag">inactive</Badge>}</td>
                     <td>{r.unit}</td>
                     <td className="mono">{r.plant}</td>
                     <td className="mono">{r.sloc}</td>
-                    <td className="mono font-medium">{r.rackBin}</td>
+                    <td className="mono">{r.rackBin}</td>
                     <td className="num">{fmtNum(r.bookBalance)}</td>
-                    <td className="num">{fmtNum(r.unitPrice, 2)}</td>
-                    <td>{r.activeSessionCode ? <Link to={`/sessions/${r.activeSessionId}`}><Badge tone="warning"><Lock className="mr-1 size-3" />{r.activeSessionCode}</Badge></Link> : <span className="text-xs text-zinc-400">—</span>}</td>
-                    {can('material.manage') && <td><Button size="sm" variant="ghost" icon={<Pencil className="size-3.5" />} onClick={() => setEdit(r)} title="Edit" /></td>}
+                    <td className="num">{fmtNum(r.unitPrice)}</td>
+                    <CountCell value={r.count1} />
+                    <CountCell value={r.count2} />
+                    <td className={clsx('num col-count col-short', r.short === null ? 'col-empty' : Number(r.short) === 0 ? 'is-zero' : 'has-diff')}>{r.short === null ? '—' : fmtNum(r.short)}</td>
+                    <td className="col-result" title={r.lastSessionCode ? `Latest count: ${r.lastSessionCode}` : undefined}><CountResult r={r} /></td>
+                    {can('material.manage') && <td className="col-actions"><Button size="sm" variant="ghost" icon={<Pencil className="size-3.5" />} onClick={(e) => { e.stopPropagation(); setEdit(r); }} title="Edit material" /></td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between border-t border-line">
-          <span className="px-4 text-[13px] text-zinc-500">Book value in view: <b className="text-zinc-800">{fmtMoney(data?.bookValue ?? 0)}</b></span>
+        <div className="sheet-footer">
+          <span className="sheet-footer-value">Book value in view: <b>{fmtMoney(data?.bookValue ?? 0)}</b></span>
           <Pager page={page} pageSize={100} total={data?.total ?? 0} onPage={setPage} />
         </div>
       </Card>
-      <ImportModal open={importing} onClose={() => setImporting(false)} />
+      <MaterialImport open={importing} onClose={() => setImporting(false)} />
       <RecordModal rec={edit} onClose={() => setEdit(null)} />
-      <DocumentModal open={docOpen} onClose={() => setDocOpen(false)} ids={[...sel]} filters={filters} onDone={clear} />
+      <ItemHistoryModal itemId={historyId} onClose={() => setHistoryId(null)} />
+      <DocumentModal open={!!doc} onClose={() => setDoc(null)} ids={doc ?? []} filters={filters} onDone={stopSelecting} />
     </>
   );
+}
+
+function CountCell({ value }: { value: unknown }) {
+  return <td className={clsx('num col-count', value === null && 'col-empty')}>{value === null ? '—' : fmtNum(value)}</td>;
+}
+
+/** What happened at the latest count, in plain words, with the date and any open count. */
+function CountResult({ r }: { r: any }) {
+  const lock = r.activeSessionCode && (
+    <Link to={`/sessions/${r.activeSessionId}`} onClick={(e) => e.stopPropagation()} className="result-lock">
+      <Lock className="result-lock-icon" /> In count {r.activeSessionCode}
+    </Link>
+  );
+  if (r.updateState === 'NOT_COUNTED') return <div className="result">{lock || <span className="result-none">Not counted yet</span>}</div>;
+  let pill: ReactNode, meta: string;
+  if (r.updateState === 'UPDATED') {
+    pill = <StatusPill tone="good" label="Book balance updated" />;
+    meta = `${fmtNum(r.countedBook)} → ${fmtNum(r.finalQty)} · ${fmtDate(r.checkedAt)}`;
+  } else if (r.updateState === 'CHECKED') {
+    pill = <StatusPill tone="info" label="Checked, no change" />;
+    meta = fmtDate(r.checkedAt);
+  } else {
+    const [label, tone] = IN_PROGRESS_LABEL[r.lastItemStatus] ?? ['Being checked', 'warning'];
+    pill = <StatusPill tone={tone} label={label} />;
+    meta = `Counted ${fmtDate(r.countedAt)}`;
+  }
+  return <div className="result">{pill}<span className="result-meta">{meta}</span>{r.updateState !== 'IN_PROGRESS' && lock}</div>;
 }
 
 function RecordModal({ rec, onClose }: { rec: any; onClose: () => void }) {
@@ -133,75 +226,18 @@ function RecordModal({ rec, onClose }: { rec: any; onClose: () => void }) {
   return (
     <Modal open onClose={onClose} title={isNew ? 'Add stock record' : `Edit ${rec.matCode}`} description={isNew ? 'New records are appended to the end of the store order.' : `${rec.plant}/${rec.sloc}`}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} onClick={() => m.mutate()}>Save</Button></>}>
-      {rec.activeSessionCode && <div className="mb-3"><Notice tone="warning">In open count {rec.activeSessionCode}: Book Balance and Rack & Bin are locked until it closes.</Notice></div>}
-      <div className="grid grid-cols-2 gap-3">
-        {isNew && <Field label="Store" className="col-span-2"><Select value={f.storeId} onChange={set('storeId')}><option value="">Select…</option>{stores.data?.map((s) => <option key={s.id} value={s.id}>{s.plant}/{s.sloc} · {s.name}</option>)}</Select></Field>}
-        {isNew && <Field label="Mat Code" hint="Kept exactly as typed (leading zeros, letters)"><Input value={f.matCode} onChange={set('matCode')} className="font-mono" /></Field>}
+      {rec.activeSessionCode && <div className="record-lock"><Notice tone="warning">In open count {rec.activeSessionCode}: Book Balance and Rack & Bin are locked until it closes.</Notice></div>}
+      <div className="record-form">
+        {isNew && <Field label="Store" className="is-wide"><Select value={f.storeId} onChange={set('storeId')}><option value="">Select…</option>{stores.data?.map((s) => <option key={s.id} value={s.id}>{s.plant}/{s.sloc} · {s.name}</option>)}</Select></Field>}
+        {isNew && <Field label="Mat Code" hint="Kept exactly as typed (leading zeros, letters)"><Input value={f.matCode} onChange={set('matCode')} className="mono" /></Field>}
         <Field label="Unit"><Input value={f.unit} onChange={set('unit')} /></Field>
-        <Field label="Description" className="col-span-2"><Input value={f.description} onChange={set('description')} /></Field>
-        <Field label="Rack & Bin"><Input value={f.rackBin} onChange={set('rackBin')} className="font-mono" /></Field>
+        <Field label="Description" className="is-wide"><Input value={f.description} onChange={set('description')} /></Field>
+        <Field label="Rack & Bin"><Input value={f.rackBin} onChange={set('rackBin')} className="mono" /></Field>
         <Field label="Ser#"><Input type="number" value={f.serNo} onChange={set('serNo')} /></Field>
         <Field label="Book Balance"><Input type="number" step="any" value={f.bookBalance} onChange={set('bookBalance')} /></Field>
         <Field label="Unit Price (LKR)"><Input type="number" step="any" value={f.unitPrice} onChange={set('unitPrice')} /></Field>
         <Field label="Status"><Select value={f.status} onChange={set('status')}><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></Select></Field>
       </div>
-    </Modal>
-  );
-}
-
-function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const toast = useToast();
-  const qc = useQueryClient();
-  const [file, setFile] = useState<File | null>(null);
-  const [updateBalances, setUpdateBalances] = useState(true);
-  const [preview, setPreview] = useState<any>(null);
-  const [err, setErr] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setFile(null); setPreview(null); setErr(null); } }, [open]);
-  const run = async (mode: 'preview' | 'commit') => {
-    if (!file) return;
-    setBusy(true); setErr(null);
-    const fd = new FormData();
-    fd.append('file', file); fd.append('mode', mode); fd.append('updateBalances', String(updateBalances));
-    try {
-      const r = await api.upload('/stock-records/import', fd);
-      setPreview(r);
-      if (mode === 'commit') { toast.ok('Import complete', `${r.created} new, ${r.updated} updated`); qc.invalidateQueries({ queryKey: ['inventory'] }); }
-    } catch (e) { setErr(e); } finally { setBusy(false); }
-  };
-  return (
-    <Modal open={open} onClose={onClose} size="lg" title="Import material list (Excel)" description="Reads the INVENTORY sheet in the CPSTL layout (Ser#, Mat Code, Description, Unit, Plant, SLoc, Rack & Bin, Book Balance, Unit Price…). Plant + SLoc must match an existing store."
-      footer={<>
-        <Button variant="secondary" onClick={onClose}>{preview?.committed ? 'Close' : 'Cancel'}</Button>
-        {!preview?.committed && <Button variant="secondary" onClick={() => run('preview')} loading={busy && !preview} disabled={!file}>Preview</Button>}
-        {preview && !preview.committed && <Button onClick={() => run('commit')} loading={busy} disabled={!preview.validRows}>Import {preview.created + preview.updated} changes</Button>}
-      </>}>
-      <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-zinc-300 px-6 py-8 text-center hover:border-brand-400 hover:bg-brand-50/30">
-        <Upload className="mb-2 size-6 text-zinc-400" />
-        <span className="text-sm font-medium">{file ? file.name : 'Choose .xls or .xlsx file'}</span>
-        <span className="text-xs text-zinc-500">{file ? `${(file.size / 1024).toFixed(0)} KB` : 'e.g. 3045.XLS, HARD.XLS'}</span>
-        <input type="file" accept=".xls,.xlsx" className="hidden" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPreview(null); }} />
-      </label>
-      <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brand-600" checked={updateBalances} onChange={(e) => setUpdateBalances(e.target.checked)} /> Update Book Balance and Unit Price of existing records</label>
-      <div className="mt-3"><ErrorBox error={err} /></div>
-      {preview && (
-        <div className="mt-4 space-y-3">
-          {preview.committed && <Notice tone="good">Imported successfully.</Notice>}
-          <div className="grid grid-cols-3 gap-2 text-center text-sm sm:grid-cols-6">
-            {[['Rows', preview.totalRows], ['New materials', preview.newMaterials], ['New records', preview.created], ['Updated', preview.updated], ['Unchanged', preview.unchanged], ['Locked (in count)', preview.lockedSkipped]].map(([l, v]) => (
-              <div key={l} className="rounded-lg bg-zinc-50 py-2"><div className="text-lg font-semibold tabular-nums">{v}</div><div className="text-[11px] text-zinc-500">{l}</div></div>
-            ))}
-          </div>
-          {preview.unknownStores.length > 0 && <Notice tone="warning">Unknown Plant/SLoc (rows skipped): {preview.unknownStores.map((u: any) => `${u.store} (${u.rows})`).join(', ')}. Add these stores under Plants & stores first.</Notice>}
-          {preview.errorCount > 0 && <Notice tone="warning">{preview.errorCount} row error(s): {preview.errors.slice(0, 4).map((e: any) => `row ${e.rowNo}: ${e.message}`).join('; ')}</Notice>}
-          {preview.lockedSkipped > 0 && <Notice>{preview.lockedSkipped} record(s) are in an open stocktake; their balances will not change.</Notice>}
-          <div className="max-h-56 overflow-auto rounded-lg border border-line scroll-thin">
-            <table className="tbl"><thead><tr><th>Row</th><th>Mat Code</th><th>Description</th><th>Plant/SLoc</th><th>Rack & Bin</th><th className="num">Book</th></tr></thead>
-              <tbody>{preview.sample.map((r: any) => <tr key={r.rowNo}><td>{r.rowNo}</td><td className="mono">{r.matCode}</td><td className="max-w-[220px] truncate">{r.description}</td><td className="mono">{r.plant}/{r.sloc}</td><td className="mono">{r.rackBin}</td><td className="num">{fmtNum(r.bookBalance)}</td></tr>)}</tbody>
-            </table>
-          </div>
-        </div>
-      )}
     </Modal>
   );
 }
@@ -223,11 +259,11 @@ export function DocumentModal({ open, onClose, ids, filters, onDone }: { open: b
   return (
     <Modal open={open} onClose={onClose} size="sm" title="Generate item document" description={`${ids.length.toLocaleString()} selected items · CPSTL material columns`}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} onClick={() => m.mutate()} disabled={title.trim().length < 2}>Generate & download</Button></>}>
-      <div className="space-y-3">
+      <div className="doc-form">
         <Field label="Document title"><Input value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="doc-formats">
           {(['PDF', 'XLSX'] as const).map((x) => (
-            <button key={x} onClick={() => setFormat(x)} className={clsx('rounded-lg border px-3 py-2.5 text-sm font-medium', format === x ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-zinc-300 text-zinc-600')}>{x === 'PDF' ? 'PDF (print)' : 'Excel (.xlsx)'}</button>
+            <button key={x} onClick={() => setFormat(x)} className={clsx('doc-format', format === x && 'is-active')}>{x === 'PDF' ? 'PDF (print)' : 'Excel (.xlsx)'}</button>
           ))}
         </div>
         <Notice>Read-only: this does not create a count session or assignment, reserve items, or change any quantity.</Notice>

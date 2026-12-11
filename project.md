@@ -1,326 +1,311 @@
-# CPSTL Inventory Management System — Project Documentation
+# CPSTL Inventory Management System: how it works
 
-**Client:** Ceylon Petroleum Storage Terminals Limited (CPSTL)
-**Owner and operator:** Finance Department
-**Stack:** React 19 + TypeScript + Tailwind CSS 4 · Node.js + Express 5 + TypeScript · MySQL 8
-**Status:** First complete build (Dec 2026). All modules from the proposal are implemented and tested end to end against demo data. Business rules that CPSTL has not confirmed yet are configurable settings, not hard-coded.
+- **Client:** Ceylon Petroleum Storage Terminals Limited (CPSTL)
+- **Run by:** the Finance Department
+- **Built with:** React 19, TypeScript and Tailwind CSS 4 on the front; Node.js, Express 5 and TypeScript on the back; MySQL 8 for data
+- **Status (December 2026):** every module in the proposal is built and has been tried end to end with demo data. Rules that CPSTL hasn't confirmed yet are settings rather than hard-coded.
 
-For installation and demo logins, see [README.md](README.md).
+Setup steps and demo logins are in [README.md](README.md).
 
----
+## Contents
 
-## 1. Purpose
+- [Why we built it](#why-we-built-it)
+- [Code layout](#code-layout)
+- [How the pieces talk](#how-the-pieces-talk)
+- [Who uses it](#who-uses-it)
+- [The counting process](#the-counting-process)
+- [The rules, and where they're enforced](#the-rules-and-where-theyre-enforced)
+- [Data](#data)
+- [Modules in the proposal and where to find them](#modules-in-the-proposal-7-and-where-to-find-them)
+- [API](#api)
+- [Settings](#settings)
+- [Notes on the frontend](#notes-on-the-frontend)
+- [What's been tested](#whats-been-tested)
+- [Waiting on CPSTL](#waiting-on-cpstl-proposal-17)
+- [Next steps](#next-steps)
 
-Finance needs one controlled system for stock counting across CPSTL's locations:
-- 3 Plants/Branches at rollout.
-- 11 Depots to be onboarded later, with no database changes.
+## Why we built it
 
-The system replaces spreadsheet-based counting. It keeps the familiar CPSTL material-sheet layout (from `3045.XLS` / `HARD.XLS`) and adds:
-- manual division of work into Counter assignments, in Rack & Bin order;
-- scheduled activation and deadlines;
-- recounts and discrepancy follow-up;
-- Branch Manager approval of official stock adjustments;
-- a complete, tamper-proof audit trail.
+Finance counts stock across CPSTL's locations: 3 Plants/Branches now, with 11 Depots to be added later. Depots will need new data, not database changes. Until now this was done in spreadsheets.
 
----
+The system keeps the material-sheet layout everyone already knows (the one in `3045.XLS` and `HARD.XLS`) and adds what the spreadsheets couldn't do well:
 
-## 2. Repository layout
+- dividing the work between Counters by hand, in Rack & Bin order
+- scheduled start times and deadlines
+- recounts, and following up on differences until they're settled
+- Branch Manager approval before a book balance changes
+- an activity log that nobody can edit
 
-```
+## Code layout
+
+```text
 cpstl-ims/
 ├─ database/
-│  └─ schema.sql            Tables, constraints, triggers, roles, permissions, default settings
-├─ backend/                 REST API (Express + TypeScript)
-│  ├─ .env                  DB credentials, JWT secret, ports (not committed)
+│  ├─ schema.sql            tables, constraints, triggers, roles, permissions, default settings
+│  ├─ migrations/           numbered changes for databases that already exist
+│  └─ seed.sql              shared demo data
+├─ backend/                 the REST API
+│  ├─ .env                  database login, JWT secret, port (not in Git)
 │  └─ src/
-│     ├─ index.ts           App bootstrap, route mounting, scheduler start, serves frontend/dist
-│     ├─ config/env.ts      Environment loading
-│     ├─ db/                pool.ts (query/transaction helpers) · setup.ts (runs schema) · seed.ts (demo data)
-│     ├─ middleware/auth.ts JWT auth, permission checks, location scoping
+│     ├─ index.ts           starts the app, mounts the routes, starts the scheduler, serves frontend/dist
+│     ├─ config/env.ts      reads the environment
+│     ├─ db/                pool.ts (queries and transactions), setup.ts, seed.ts, migrate.ts
+│     ├─ middleware/auth.ts login tokens, permission checks, branch limits
 │     ├─ services/
-│     │  ├─ workflow.ts     ★ All counting business rules (sessions → assignments → counts → review → approval)
-│     │  └─ scheduler.ts    Background jobs (activation, reminders, overdue, credential expiry)
-│     ├─ routes/            auth · dashboard · locations · users · inventory · sessions · counter · reports · system
-│     └─ utils/             audit + notifications · config · HTTP errors/validation · Excel/PDF (sheets.ts)
-├─ frontend/                React app (Vite)
+│     │  ├─ workflow.ts     the counting rules: stock counts, assignments, counts, checking, approval
+│     │  └─ scheduler.ts    background jobs: starting assignments, reminders, overdue, expiring logins
+│     ├─ routes/            auth, dashboard, locations, users, inventory, sessions, counter, reports, system
+│     └─ utils/             activity log and notifications, settings, errors and validation, Excel and PDF
+├─ frontend/                the web app (Vite)
 │  └─ src/
-│     ├─ main.tsx           Router, route guards per permission
-│     ├─ lib/               api client · auth context · formatters
-│     ├─ components/        ui.tsx (design system) · charts.tsx · Layout.tsx (shell, nav, notifications) · workflow.tsx (assignment builder, dialogs)
-│     └─ pages/             one file per screen; dashboards/ per role; counter/ = mobile Counter app
-├─ README.md                Setup and run instructions
-└─ project.md               This document
+│     ├─ main.tsx           routes, and which permission each page needs
+│     ├─ lib/               API client, login state, number and date formatting
+│     ├─ components/        shared UI (ui.tsx), layout, charts, the planning wizard, Check counts, workflow windows
+│     └─ pages/             one file per screen; dashboards/ per role; counter/ is the Counter's phone app
+├─ README.md                setup and running
+└─ project.md               this file
 ```
 
----
+Styling follows one rule: global styles live in `frontend/src/index.css`, each component has its own `.css` file next to it, and inline styles are only used for values that change at runtime.
 
-## 3. Architecture
+## How the pieces talk
 
-```
- Browser (staff desktop / Counter phone)
-        │  HTTPS, JSON, Bearer JWT
+```text
+ Browser (office PC, or a Counter's phone)
+        │  HTTPS, JSON, Bearer token
         ▼
- Express API ──► requirePerm(...) ──► routes ──► services/workflow.ts ──► MySQL 8
+ Express API ──► permission check ──► route ──► services/workflow.ts ──► MySQL 8
         │                                              │
         └── scheduler.ts (every 30 s) ─────────────────┘
 ```
 
-- **Authentication:** username and password (bcrypt) issue a JWT.
-  - Staff tokens last 10 hours.
-  - A Counter's token never outlives their credential window.
-  - Each request reloads the user, so a disabled or expired account is cut off immediately.
-- **Authorization:** role-based permissions stored in the database and editable in the UI, plus a **location scope**.
-  - Finance roles have `scope.all`.
-  - Branch and Stock Managers only see their assigned locations.
-  - The backend checks every protected operation; the frontend only hides what a user cannot do.
-- **Transactions:** every state change in `workflow.ts` runs in one MySQL transaction with row locks, so partial updates cannot happen.
-- **Audit:** each change writes an `audit_logs` row: who, action, record, summary, JSON details and IP. The username is stored as text, so Counter activity stays attributable after their account expires.
-- **Notifications:** in-app only. Counters do not need email addresses.
-- **Production:** `npm run build` in both folders, then `npm start` in `backend/`. The API also serves `frontend/dist`.
+- **Signing in.** A username and password (hashed with bcrypt) gets you a token. Staff tokens last 10 hours; a Counter's token never lasts longer than their login window. The user is reloaded on every request, so a disabled or expired account stops working straight away.
+- **What you can do.** Each role has a set of permissions, stored in the database and editable on the Roles page. On top of that comes branch access: the Head and Finance Manager see every location, while Accountants, Branch Managers and Stock Managers see only the branches they're linked to. The backend checks every action itself; the frontend just hides what you can't use.
+- **Transactions.** Every change in `workflow.ts` runs inside one MySQL transaction with row locks, so a half-finished update can't happen.
+- **Activity log.** Every change adds a row to `audit_logs`: who, what, which record, a summary, details and the IP address. The username is stored as text, so a Counter's work can still be traced after their login expires.
+- **Notifications** appear inside the app only. Counters don't need email addresses.
+- **Production.** Run `npm run build` in both folders, then `npm start` in `backend/`. The API serves the built frontend too.
 
----
+## Who uses it
 
-## 4. Users and roles
-
-| Role | What they do in the system | Scope |
+| Role | What they do | Which branches |
 |---|---|---|
-| **Head (System Administrator)** | Everything except counting: users, role permissions, settings, plants and stores, plus all Finance functions and approvals | All locations |
-| **Finance Manager** | Runs sessions, assignments, recounts and discrepancies; issues Counter logins; **authorizes** Counter password resets; closes sessions | All locations |
-| **Accountant** | Prepares sessions and assignments, verifies counts, requests recounts, resolves discrepancies or proposes adjustments, **requests** password resets | All locations |
-| **Counter** (temporary) | Sees only their own active assignments and submits counts. Never sees book balances | Own assignments |
-| **Branch Manager** | **Approves or rejects official stock adjustments** for their Plant/Branch; read access to counts, discrepancies and reports | Assigned locations |
-| **Stock Manager** | Maintains material data and Rack & Bin positions (provisional until CPSTL confirms the role) | Assigned locations |
+| Head (System Administrator) | Staff accounts, roles and permissions, settings, branches and stores, plus everything Finance can do | All |
+| Finance Manager | Plans stock counts, divides work between Counters, handles recounts and differences, gives out Counter logins, approves Counter password resets, closes stock counts | All |
+| Accountant | Prepares stock counts and assignments, checks counts, asks for recounts, decides on differences or proposes a book balance change, asks for Counter password resets | Only the ones they're linked to |
+| Counter (temporary) | Sees their own assignments and enters counts. Never sees the book balance | Their own assignments |
+| Branch Manager | Approves or rejects book balance changes, uploads their stores' material lists, can read counts, differences and reports | Their branch |
+| Stock Manager | Uploads each store's material list from Excel and keeps material records and Rack & Bin positions up to date | Their branch |
 
-Permissions are stored per role in `role_permissions`. The Head edits them in **Users & roles → Roles & permissions**. Two guards always apply:
-- The Head role always keeps user and role management, so nobody can be locked out.
-- The Counter role may only ever hold `count.submit`.
+Material lists can be uploaded by the Head, Finance Manager, Branch Managers and Stock Managers (the `material.import` permission). Accountants can't upload.
 
----
+Permissions per role are in `role_permissions`, and the Head changes them on the Roles & permissions page. Two things can't be changed there: the Head always keeps staff and role management, so nobody gets locked out, and Counters can only ever have `count.submit`.
 
-## 5. Core workflow
+## The counting process
 
+```text
+1. Plan          Choose the branch, the Accountant, the stores and the start and finish.   DRAFT
+2. Materials     Pick stock records by store, rack or search. A record that's already
+                 in another open count is refused.
+3. Assignments   Divide the materials by hand (whole racks, Shift-click ranges) and give
+                 each part to a Counter with a start (now or later) and a deadline.      ACTIVE
+4. Counting      The Counter signs in on their phone, counts each item without seeing
+                 the book balance, saves as they go and submits. Each item ends up
+                 COUNTED (matches the book) or DISCREPANCY.
+5. Check counts  The Accountant confirms matching counts in bulk, or sends some for a
+                 recount as a spot check.                                                REVIEW
+6. Recount       Goes to a different Counter; whoever counted it first is excluded.
+7. Settle        Each difference is settled one of three ways:
+                   a) a recount matches the book,
+                   b) the book balance is kept, with a written reason, or
+                   c) a change to the book balance is proposed and a Branch Manager
+                      approves or rejects it.
+8. Close         Allowed once every item is confirmed or adjusted and nothing is still
+                 being counted. The records are freed for future counts; the history
+                 stays.                                                                  CLOSED
 ```
-1. Session        Finance creates a session for one location + selected stores          DRAFT
-2. Materials      Finance picks stock records (filter by store / rack / search)          
-                  → a record already in another open count is rejected
-3. Assignments    Finance manually selects items (whole racks, Shift-click ranges)
-                  → picks a Counter, start (now or scheduled) and deadline               ACTIVE
-4. Counting       Counter signs in, counts each item (blind), saves drafts, submits
-                  → each item becomes COUNTED (matches book) or DISCREPANCY
-5. Review         Accountant verifies matches in bulk, or requests a recount              REVIEW
-6. Recount        Assigned to a different Counter (original counter excluded)
-7. Resolution     Each discrepancy is resolved by:
-                    a) a recount that matches the book, or
-                    b) accepting the book balance (written reason), or
-                    c) proposing an adjustment → Branch Manager approves/rejects
-8. Close          Allowed when every item is VERIFIED/ADJUSTED and no work is live       CLOSED
-                  → records are released for future counts; all history stays
-```
 
-### Status models
+### Statuses
 
-| Object | Statuses |
+| Thing | Statuses |
 |---|---|
-| Session | `DRAFT → ACTIVE → REVIEW → CLOSED` (or `CANCELLED`). The system recalculates it automatically. |
-| Assignment | `SCHEDULED → ACTIVE → SUBMITTED`; `ACTIVE → OVERDUE` after the deadline (extending the deadline reopens it); `CANCELLED` |
-| Session item | `UNASSIGNED → ASSIGNED → COUNTED / DISCREPANCY → RECOUNT → … → VERIFIED / PENDING_APPROVAL → ADJUSTED` |
-| Discrepancy | `OPEN → RECOUNT / PENDING_APPROVAL → RESOLVED` (resolution: `MATCHED_ON_RECOUNT`, `ACCEPT_BOOK`, `ADJUSTED`) |
-| Approval | `PENDING → APPROVED / REJECTED` (a rejection sends the discrepancy back to `OPEN`) |
-| Counter credential | `ACTIVE → EXPIRED / REVOKED / SUPERSEDED` (every validity window is kept) |
+| Stock count | `DRAFT → ACTIVE → REVIEW → CLOSED`, or `CANCELLED`. The system works this out itself. |
+| Assignment | `SCHEDULED → ACTIVE → SUBMITTED`. `ACTIVE` becomes `OVERDUE` after the deadline; moving the deadline reopens it. Can be `CANCELLED`. |
+| Item in a count | `UNASSIGNED → ASSIGNED → COUNTED or DISCREPANCY → RECOUNT → ... → VERIFIED, or PENDING_APPROVAL → ADJUSTED` |
+| Difference | `OPEN → RECOUNT or PENDING_APPROVAL → RESOLVED`, settled as `MATCHED_ON_RECOUNT`, `ACCEPT_BOOK` or `ADJUSTED` |
+| Approval | `PENDING → APPROVED or REJECTED`. A rejection reopens the difference. |
+| Counter login | `ACTIVE → EXPIRED, REVOKED or SUPERSEDED`. Every login window is kept. |
 
----
+## The rules, and where they're enforced
 
-## 6. Business rules and where they are enforced
-
-| Rule (proposal reference) | Enforcement |
+| Rule (section of the proposal) | How |
 |---|---|
-| A stock record is identified by **material + store + rack/bin**, not Mat Code alone (§6) | `stock_records` unique key `(store_id, material_id, rack_bin)` |
-| Mat Code keeps leading zeros and trailing letters (§6) | Stored as `VARCHAR`. Excel import reads it as text and exports force text cells |
-| A record can't be in **two active stocktakes** at once (§6, §10) | `session_items.active_lock` is UNIQUE; it is cleared when the session closes or is cancelled |
-| **No automatic division** or balancing (§9, §10) | Not implemented by design. The builder only warns when a selection splits a rack or forms separate blocks |
-| Keep the **Rack & Bin order** (§6, §10) | `sort_order` from the source sheet is copied to `seq_no` and used in every list, assignment and export |
-| Counters see **only their own assigned materials**, from the start time (§9) | `/counter/*` routes filter by `counter_id`; items are hidden while an assignment is `SCHEDULED` |
-| **Blind count** | Book quantity is omitted from Counter responses (setting `blind_count`) |
-| The **original Counter can't recount** their item (§5, §7) | Checked in `createAssignment` and in reassignment |
-| Max count attempts **2 or 3** (§10) | Setting `max_count_attempts` (default 3), checked when a recount is requested |
-| **Keep original counts** (§10) | `count_entries` has one row per attempt; database triggers block UPDATE and DELETE |
-| A discrepancy stays **open until formally resolved** (§7) | Session close is blocked while any item is not `VERIFIED` or `ADJUSTED` (setting `close_requires_all_resolved`) |
-| **Branch Manager approves** official adjustments (§4, §12) | `adjustment.approve`, location-scoped; the proposer can't approve their own |
-| Counter password reset: **Accountant requests, FM/Head authorizes** (§5) | `credential_resets`; requester ≠ authorizer. An FM or Head can do a direct reset, which is recorded as self-authorized |
-| **Temporary credentials**, no email required, history kept (§5, §11) | `counter_credentials` windows (max 31 days). The scheduler expires them and the account is kept |
-| Audit history is never silently changed (§11) | `audit_logs` is append-only (database triggers) |
-| Selected-item documents are **read-only** and separate from sessions (§8) | `/documents` only reads stock records. Each request is logged with its user, time, items and format |
+| A stock record is material + store + Rack & Bin, not the Mat Code on its own (§6) | Unique key on `stock_records (store_id, material_id, rack_bin)` |
+| Mat Codes keep leading zeros and trailing letters (§6) | Stored as `VARCHAR`. Excel import reads them as text and exports write text cells |
+| A record can't be in two open counts at once (§6, §10) | `session_items.active_lock` is unique and is cleared when the count closes or is cancelled |
+| No automatic division or balancing (§9, §10) | Left out on purpose. The assignment builder only warns when a selection splits a rack |
+| Keep the Rack & Bin order (§6, §10) | The sheet's `sort_order` is copied to `seq_no` and used in every list, assignment and export |
+| Counters see only their own materials, and only from the start time (§9) | The `/counter` routes filter by Counter; items stay hidden while an assignment is `SCHEDULED` |
+| Blind counting | The book quantity is left out of everything a Counter receives (setting `blind_count`) |
+| The first Counter can't recount their own item (§5, §7) | Checked when an assignment is created or changed |
+| At most 2 or 3 attempts (§10) | Setting `max_count_attempts` (3 by default), checked when a recount is asked for |
+| Original counts are kept (§10) | `count_entries` has a row per attempt, and database triggers block updates and deletes |
+| A difference stays open until it's properly settled (§7) | A count can't close while any item isn't `VERIFIED` or `ADJUSTED` (setting `close_requires_all_resolved`) |
+| A Branch Manager approves book balance changes (§4, §12) | Permission `adjustment.approve`, limited to their branch. The person who proposed it can't approve it |
+| Counter password resets: an Accountant asks, the Finance Manager or Head approves (§5) | `credential_resets`, where asker and approver must differ. A Finance Manager or Head can also reset directly, which is logged as approved by themselves |
+| Temporary Counter logins with no email and a full history (§5, §11) | `counter_credentials` windows of up to 31 days. The scheduler expires them; the account itself is kept |
+| The activity log can't be quietly changed (§11) | `audit_logs` only accepts new rows (database triggers) |
+| Item documents are read-only and separate from stock counts (§8) | `/documents` only reads stock records, and each request is logged with who, when, which items and the format |
 
----
+## Data
 
-## 7. Data model
-
-Main tables (full definitions in [database/schema.sql](database/schema.sql)):
+All table definitions are in [database/schema.sql](database/schema.sql). Databases that already exist are brought up to date with the numbered files in `database/migrations/` (`npm run db:migrate`).
 
 | Area | Tables |
 |---|---|
-| Organisation | `locations` (PLANT / BRANCH / DEPOT, status ACTIVE / ONBOARDING / INACTIVE; flat, **no Plant→Depot hierarchy assumed**), `stores` (SLoc per location) |
-| Inventory | `materials` (Mat Code, description, unit), `stock_records` (store + material + rack/bin, Ser#, sort order, book balance, unit price) |
-| Access | `roles`, `permissions`, `role_permissions`, `users`, `user_locations`, `counter_credentials`, `credential_resets` |
-| Counting | `stock_count_sessions`, `session_stores`, `session_items` (snapshot of the book quantity), `count_assignments`, `assignment_items` (Counter's editable draft), `count_entries` (official, immutable) |
-| Review | `recount_requests`, `discrepancies` (generated `difference` and `value_difference` columns), `approvals` |
-| Support | `notifications`, `audit_logs`, `document_requests`, `document_request_items`, `system_config` |
+| Organisation | `locations` (PLANT, BRANCH or DEPOT; ACTIVE, ONBOARDING or INACTIVE; flat, with no Plant-to-Depot link assumed), `stores` (the SLocs of each location) |
+| Materials | `materials` (Mat Code, description, unit), `stock_records` (store + material + Rack & Bin, Ser#, sort order, book balance, unit price) |
+| People and access | `roles`, `permissions`, `role_permissions`, `users`, `user_locations` (who works at which branch), `counter_credentials`, `credential_resets` |
+| Counting | `stock_count_sessions`, `session_stores`, `session_items` (with a copy of the book quantity at the time), `count_assignments`, `assignment_items` (the Counter's draft), `count_entries` (the official counts, never changed) |
+| Checking | `recount_requests`, `discrepancies` (with calculated `difference` and `value_difference`), `approvals` |
+| Other | `notifications`, `audit_logs`, `document_requests`, `document_request_items`, `system_config` |
 
-**Mapping to the CPSTL 12-column sheet:**
+How the CPSTL 12-column sheet maps onto the tables:
 
-| Sheet column | Source |
+| Sheet column | Comes from |
 |---|---|
 | Ser#, Rack & Bin, Book Balance, Unit Price | `stock_records` |
 | Mat Code, Description, Unit | `materials` |
 | Plant | `locations.location_code` |
 | SLoc | `stores.sloc_code` |
-| 1st Count, 2nd Count | `count_entries` attempts 1 and 2 (or 3) |
-| Short | computed as book − count |
+| 1st Count, 2nd Count | `count_entries`, attempts 1 and 2 (or 3) |
+| Short | book minus count, worked out when needed |
 
----
+## Modules in the proposal (§7) and where to find them
 
-## 8. Modules (proposal §7) → implementation
-
-| # | Module | Screens / endpoints |
+| # | Module | In the app |
 |---|---|---|
-| 1 | Dashboard | Role-specific dashboards (`/dashboard/summary`) |
-| 2 | Organization & location | Plants & stores page (`/locations`, `/stores`) |
-| 3 | User management | Users & roles → Staff accounts (`/users`) |
-| 4 | Roles & permissions | Users & roles → permission matrix (`/roles`) |
-| 5 | Inventory & material | Material list, Excel import and export, add/edit records (`/stock-records`) |
-| 6 | Stock-count sessions | Stock counts list and session workspace (`/sessions`) |
-| 7 | Counter assignments | Session → Assignments tab, Assignments page (`/assignments`) |
-| 8 | Scheduled assignments | Start “now” or at a scheduled time; scheduler activates automatically |
-| 9 | Physical counting | Counter app `/count` (focus and list modes, autosave) |
-| 10 | Recounts | Session → Review and Recounts tabs (`/recounts`) |
-| 11 | Discrepancies | Discrepancies page, Review tab (`/discrepancies`) |
-| 12 | Verification & approval | Review queue (`/review/verify`), Approvals page (`/approvals`) |
-| 13 | Reports & analytics | Reports page: 9 reports, each exportable to Excel and PDF (`/reports`) |
-| 14 | Notifications | Bell menu in both app shells (`/notifications`) |
-| 15 | Audit & activity | Audit trail page (`/audit`) |
-| 16 | Counter credentials | Counters page (`/counters`, `/credential-resets`) |
-| 17 | System configuration | System settings page (`/config`) |
-| — | Selected-item documents (§8) | Material list selection → Generate document, Item documents page (`/documents`) |
+| 1 | Dashboard | A dashboard per role (`/dashboard/summary`) |
+| 2 | Organisation and locations | Branches & stores (`/locations`, `/stores`) |
+| 3 | User management | Staff accounts (`/users`) |
+| 4 | Roles and permissions | Roles & permissions (`/roles`) |
+| 5 | Inventory and materials | Material list: by branch and store, opens as a spreadsheet, Excel upload and download (`/stock-records`) |
+| 6 | Stock counts | Stock counts list and each count's page, planned with a step-by-step wizard (`/sessions`) |
+| 7 | Counter assignments | The Assignments tab of a count, and the Counter assignments page (`/assignments`) |
+| 8 | Scheduled assignments | Start now or at a set time; the scheduler starts them |
+| 9 | Counting | The Counter's phone app at `/count` (one item at a time or the whole list, saves as you go) |
+| 10 | Recounts | "Count it again" in Check counts and Discrepancies, and the Recounts tab (`/recounts`) |
+| 11 | Differences | Discrepancies page (`/discrepancies`) |
+| 12 | Checking and approval | Check counts (`/review/verify`) and Approvals (`/approvals`) |
+| 13 | Reports | Reports page: 9 reports, each opens in a window with filters and downloads as Excel or PDF (`/reports`) |
+| 14 | Notifications | The bell, and the Notifications page (`/notifications`) |
+| 15 | Activity log | Activity log page (`/audit`) |
+| 16 | Counter logins | Counter logins page (`/counters`, `/credential-resets`) |
+| 17 | Settings | Settings page (`/config`) |
+| | Item documents (§8) | Pick materials in the list and generate a document; Item documents page (`/documents`) |
 
-### Reports
-1. Session progress & completion
-2. Counter assignments & deadlines
-3. Overdue & incomplete assignments
-4. Discrepancies (open and resolved)
-5. Recount & verification history
-6. Stock adjustment approvals
-7. Plant / Store summary
-8. Counter activity
-9. Audit trail
+The 9 reports:
 
-Every report has filters and can be exported to Excel or PDF; each export is audited.
+1. Stock count progress
+2. Counter assignments
+3. Late counting
+4. Counter performance
+5. Differences found
+6. Count history
+7. Stock adjustments
+8. Store summary
+9. Activity log
 
----
+Each can be filtered and downloaded as Excel or PDF, and every download is logged.
 
-## 9. API reference
+## API
 
-All routes are under `/api`. Everything except `/auth/login` requires `Authorization: Bearer <token>`.
+Everything is under `/api`. Apart from `/auth/login`, every call needs `Authorization: Bearer <token>`.
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/login` · `GET /auth/me` · `POST /auth/change-password` |
+| Auth | `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password` |
 | Dashboard | `GET /dashboard/summary` |
-| Locations | `GET/POST /locations` · `PUT /locations/:id` · `GET/POST /stores` · `PUT /stores/:id` |
-| Users & roles | `GET/POST /users` · `PUT /users/:id` · `POST /users/:id/reset-password` · `GET /roles` · `PUT /roles/:id/permissions` |
-| Counters | `GET/POST /counters` · `POST /counters/:id/credentials` (extend/re-issue) · `POST /counters/:id/revoke` · `GET /counters/:id/history` · `POST /counters/:id/reset-password` |
-| Resets | `GET/POST /credential-resets` · `POST /credential-resets/:id/decide` |
-| Inventory | `GET/POST /stock-records` · `PUT /stock-records/:id` · `GET /stock-records/racks` · `POST /stock-records/import` (preview/commit) · `GET /stock-records/export` |
-| Documents | `GET/POST /documents` · `GET /documents/:id/download` |
-| Sessions | `GET/POST /sessions` · `GET/PUT /sessions/:id` · `POST /sessions/:id/close` · `POST /sessions/:id/cancel` · `GET /sessions/:id/items` · `GET /sessions/:id/candidates` · `POST /sessions/:id/items` · `POST /sessions/:id/items/remove` · `GET /sessions/:id/sheet` · `GET /session-items/:id/history` |
-| Assignments | `POST /sessions/:id/assignments` · `GET /assignments` · `PUT /assignments/:id` · `POST /assignments/:id/activate` · `POST /assignments/:id/cancel` |
-| Counter app | `GET /counter/assignments` · `GET /counter/assignments/:id` · `PUT /counter/assignments/:id/items/:itemId` · `POST /counter/assignments/:id/submit` |
-| Review | `POST /review/verify` · `GET/POST /recounts` · `POST /recounts/:id/cancel` · `GET /discrepancies` · `POST /discrepancies/:id/resolve` · `GET /approvals` · `POST /approvals/:id/decide` |
-| Reports | `GET /reports` · `GET /reports/:key?format=json\|xlsx\|pdf` |
-| System | `GET /notifications` · `POST /notifications/:id/read` · `POST /notifications/read-all` · `GET /audit` · `GET /config` · `PUT /config/:key` |
+| Locations | `GET/POST /locations`, `PUT /locations/:id`, `GET/POST /stores`, `PUT /stores/:id` |
+| Staff and roles | `GET/POST /users`, `PUT /users/:id`, `POST /users/:id/reset-password`, `GET /roles`, `PUT /roles/:id/permissions`, `GET /default-password` |
+| Counters | `GET/POST /counters`, `POST /counters/:id/credentials` (extend or reissue), `POST /counters/:id/revoke`, `GET /counters/:id/history`, `POST /counters/:id/reset-password` |
+| Password resets | `GET/POST /credential-resets`, `POST /credential-resets/:id/decide` |
+| Materials | `GET/POST /stock-records`, `PUT /stock-records/:id`, `GET /stock-records/racks`, `POST /stock-records/import` (preview, then commit), `GET /stock-records/export` |
+| Documents | `GET/POST /documents`, `GET /documents/:id/download` |
+| Stock counts | `GET/POST /sessions`, `GET/PUT /sessions/:id`, `POST /sessions/:id/close`, `POST /sessions/:id/cancel`, `GET /sessions/:id/items`, `GET /sessions/:id/candidates`, `POST /sessions/:id/items`, `POST /sessions/:id/items/remove`, `GET /sessions/:id/sheet`, `GET /session-items/:id/history`, `GET /accountants/availability` |
+| Assignments | `POST /sessions/:id/assignments`, `POST /sessions/:id/assignments/split`, `GET /assignments`, `PUT /assignments/:id`, `POST /assignments/:id/activate`, `POST /assignments/:id/cancel` |
+| Counter app | `GET /counter/assignments`, `GET /counter/assignments/:id`, `PUT /counter/assignments/:id/items/:itemId`, `POST /counter/assignments/:id/submit` |
+| Checking | `POST /review/verify`, `GET/POST /recounts`, `POST /recounts/:id/cancel`, `GET /discrepancies`, `POST /discrepancies/:id/resolve`, `GET /approvals`, `POST /approvals/:id/decide` |
+| Reports | `GET /reports`, `GET /reports/:key?format=json`, `xlsx` or `pdf` |
+| System | `GET /notifications`, `POST /notifications/:id/read`, `POST /notifications/read-all`, `GET /audit`, `GET /config`, `PUT /config/:key` |
 
-Errors return `{ error, details? }` with standard status codes:
+Errors come back as `{ error, details? }`:
 
 | Code | Meaning |
 |---|---|
-| 400 | Validation failed |
-| 401 | Not signed in or session expired |
-| 403 | Missing permission or outside scope |
+| 400 | Something in the request isn't valid |
+| 401 | Not signed in, or the login has expired |
+| 403 | No permission, or outside your branches |
 | 404 | Not found |
-| 409 | Business-rule conflict |
+| 409 | Breaks a business rule |
 
----
+## Settings
 
-## 10. Configurable settings
+The Head changes these on the Settings page, and every change is logged.
 
-Change these in **System settings** (Head only); every change is audited.
-
-| Key | Default | Meaning |
+| Key | Default | What it does |
 |---|---|---|
-| `max_count_attempts` | 3 | 1st count + recounts per item (2 or 3) |
-| `counter_default_validity_hours` | 12 | Default Counter login window |
-| `deadline_reminder_minutes` | 60 | When to remind a Counter before the deadline |
-| `variance_tolerance_pct` | 0 | Variance % still treated as a match |
-| `close_requires_all_resolved` | true | Session can close only when every item is finalised |
-| `blind_count` | true | Hide book balance from Counters |
-| `organization_name` | CPSTL | Printed on PDF documents |
+| `max_count_attempts` | 3 | First count plus recounts allowed per item (2 or 3) |
+| `counter_default_validity_hours` | 12 | How long a new Counter login lasts by default |
+| `deadline_reminder_minutes` | 60 | How long before a deadline the Counter is reminded |
+| `variance_tolerance_pct` | 0 | Difference (in %) still treated as a match |
+| `close_requires_all_resolved` | true | A count can only close when every item is settled |
+| `blind_count` | true | Hide the book balance from Counters |
+| `organization_name` | Ceylon Petroleum Storage Terminals Limited | Printed on PDF documents |
+| `default_password` | Cpstl@2027 | Starting password for new accounts and password resets |
 
-Environment variables (in `backend/.env`):
+The environment variables in `backend/.env` are listed in the README.
 
-| Variable | Purpose |
-|---|---|
-| `PORT` | API port |
-| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL connection |
-| `JWT_SECRET` | Token signing key |
-| `JWT_EXPIRES_HOURS` | Staff token lifetime |
-| `CORS_ORIGIN` | Allowed frontend origin |
-| `SCHEDULER_INTERVAL_SECONDS` | How often background jobs run |
+## Notes on the frontend
 
----
+- The look is light with CPSTL red for the sidebar header, the active menu item and the main buttons. Shared building blocks are in `components/ui.tsx`.
+- Status labels always have words, never colour alone.
+- Charts (`components/charts.tsx`) use a palette that works for colour-blind users, with tooltips and legends.
+- The Counter app is built for phones first: big buttons, one item at a time with the Rack & Bin shown large, saving as you go, a warning before the login expires, and the main buttons fixed at the bottom of the screen.
+- Big lists (over 1,000 items) are paged on the server. The assignment builder loads up to 5,000 items and supports Shift-click ranges and whole racks.
+- Pages that need a decision use pop-up windows (reports, deciding on a difference, uploading a list), so you don't lose your place.
 
-## 11. Frontend design notes
+## What's been tested
 
-- **Visual identity:** petroleum-navy sidebar with an amber flame mark and a light working area. One shared component set lives in `components/ui.tsx`.
-- **Status badges** always pair an icon with a label, never colour alone.
-- **Charts** (`components/charts.tsx`) use a colourblind-validated palette and have hover tooltips and legends.
-- **Counter app:** mobile-first with large touch targets, one item at a time with the Rack & Bin location shown prominently. Saves on each step, shows a login-expiry warning, and has a sticky submit bar.
-- **Large lists** (1,000+ items): server-side paging; the builder loads up to 5,000 session items; Shift-click range selection and whole-rack selection.
+- **API:** signing in as every role, branch limits, and Counters only seeing their own work. Also: the first Counter is blocked from a recount, a record can't be in two counts, the proposer can't approve, and a count can't close with work still open. Updating or deleting the activity log or a count directly in MySQL is refused.
+- **Reports and files:** all 9 reports, the PDF and Excel downloads, an Excel upload and download round trip, and item documents.
+- **Screens:** every role's dashboard and the main pages, checked in Microsoft Edge on desktop and phone sizes.
+- **End to end:** a Counter signed in, counted and submitted, and the totals updated for Finance.
+- **Builds:** both projects type-check and build without errors.
 
----
+Not done yet:
 
-## 12. Testing done
-
-- **API:** each role signed in, and location scoping and Counter isolation were checked.
-  - Rules tested: original Counter blocked from recount, cross-session conflict detected, proposer can't approve, session close blocked while work is open.
-  - The audit log and count-result triggers rejected UPDATE/DELETE directly in MySQL.
-  - All 9 reports, PDF/Excel exports, an Excel import round-trip and document generation were run.
-- **UI:** every role's dashboard and the key screens were rendered in Microsoft Edge (headless).
-- **End to end:** a Counter signed in through the UI, counted and submitted an assignment, and Finance review totals updated correctly.
-- **Builds:** both projects type-check and build cleanly.
-
-**Not yet done:**
-- Automated test suite (the proposal plans Postman testing first, with automated tests added during development).
-- Load testing beyond the seeded ~560 records.
+- An automated test suite. The proposal plans Postman tests first, with automated tests added during development.
+- Load testing beyond the ~560 demo records.
 - User acceptance testing with Finance.
 
----
+## Waiting on CPSTL (proposal §17)
 
-## 13. Open items requiring CPSTL confirmation (proposal §17)
-
-| Item | Current handling |
+| Question | What the system does for now |
 |---|---|
-| Stock Manager responsibilities | Provisional permissions; editable in the role matrix |
-| Max count attempts (2 or 3) | Setting, default 3 |
-| When a session can close, and who resolves discrepancies | Setting plus the `session.close` and `discrepancy.resolve` permissions |
-| Plant ↔ Depot relationship | Locations are flat; a hierarchy can be added later without breaking existing data |
-| Source of book balances and master data | Excel import (preview → commit); records inside an open count are protected |
-| SAP integration | Not assumed; the import/export layer is the integration point |
-| Official report and approval templates | PDF layout follows the 12-column sheet with signature lines; adjust after review |
-| Hosting, backup and retention | To agree with CPSTL IT. The application never deletes count or audit history |
+| Stock Manager responsibilities | Uploads store material lists and keeps material records and Rack & Bin positions up to date; anything else can be switched on in the Roles page |
+| 2 or 3 count attempts | A setting, 3 by default |
+| When a count can close, and who settles differences | A setting, plus the `session.close` and `discrepancy.resolve` permissions |
+| How Plants and Depots relate | Locations are flat; a hierarchy can be added later without breaking the data |
+| Where book balances and material data come from | Excel upload (preview, then confirm); records inside an open count are protected |
+| SAP | Not assumed; the Excel upload and download is where a link would go |
+| Official report and approval templates | PDFs follow the 12-column sheet with signature lines; to adjust after review |
+| Hosting, backups and how long to keep data | To agree with CPSTL IT. The system never deletes count history or the activity log by itself |
 
-## 14. Suggested next steps
+## Next steps
 
-1. Run `npm run db:reset`, then walk through the workflow with Finance using the demo accounts.
-2. Confirm the open items above and adjust settings and permissions.
-3. Import the real `3045.XLS` / `HARD.XLS` after creating the matching Plants and SLoc stores.
-4. Add a Postman collection and automated API tests for `workflow.ts`.
-5. Agree hosting and backup with CPSTL IT, then use HTTPS and a strong `JWT_SECRET` in production.
+1. Load the demo data (`npm run db:reset`) and walk through a full count with Finance using the demo accounts.
+2. Settle the open questions above and adjust settings and permissions to match.
+3. Create the real Plants and SLoc stores, then upload the real `3045.XLS` and `HARD.XLS`.
+4. Add a Postman collection and automated tests for `workflow.ts`.
+5. Agree hosting and backups with CPSTL IT, and use HTTPS and a strong `JWT_SECRET` in production.

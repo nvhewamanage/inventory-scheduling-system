@@ -1,0 +1,114 @@
+@reference "../index.css";
+
+@layer components {
+/* App frame: one screen tall; only the content column scrolls */
+.shell { @apply h-dvh p-0 lg:p-3; }
+.shell-frame { @apply flex h-full overflow-hidden bg-canvas lg:rounded-[22px] lg:shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_32px_rgba(0,0,0,0.05)]; }
+.shell-aside { @apply hidden h-full w-[252px] shrink-0 border-r border-line lg:block; }
+.shell-drawer { @apply fixed inset-0 z-40 lg:hidden; }
+.shell-drawer-backdrop { @apply absolute inset-0 bg-zinc-950/30; }
+.shell-drawer-panel { @apply absolute inset-y-0 left-0 w-[268px] shadow-xl; }
+.shell-drawer-close { @apply absolute top-4 left-[280px]; }
+.shell-content { @apply flex min-w-0 flex-1 flex-col overflow-y-auto; }
+.shell-main { @apply mx-auto w-full max-w-[1480px] flex-1 px-4 pt-2 pb-10 sm:px-6 lg:px-8; }
+
+/* Sidebar: red bar at the top, light grey menu under it */
+.sidebar { @apply flex h-full flex-col bg-[#f8f7f6]; }
+.sidebar-head { @apply flex shrink-0 items-center gap-2.5 bg-[#c41a12] px-3.5 py-4; }
+.sidebar-logo { @apply grid size-10 shrink-0 place-items-center rounded-full bg-white shadow-[0_2px_8px_-2px_rgba(60,0,0,0.45)]; }
+.sidebar-title { @apply min-w-0 flex-1 truncate text-[15.5px] font-bold tracking-tight whitespace-nowrap text-white; }
+.sidebar-toggle { @apply grid size-8 shrink-0 place-items-center rounded-lg bg-white/15 text-white ring-1 ring-white/20 transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white; }
+
+/* Folded sidebar (desktop): a strip of icons; names show on hover */
+.shell-aside { @apply transition-[width] duration-200; }
+.shell-aside.is-folded { @apply w-[76px]; }
+.sidebar.is-folded .sidebar-head { @apply justify-center px-0; }
+.sidebar.is-folded .sidebar-logo,
+.sidebar.is-folded .sidebar-title,
+.sidebar.is-folded .nav-label,
+.sidebar.is-folded .user-card-text,
+.sidebar.is-folded .user-card-more { @apply hidden; }
+.sidebar.is-folded .sidebar-nav { @apply space-y-0 px-2.5; }
+.sidebar.is-folded .nav-link { @apply relative justify-center px-0 py-2.5; }
+.sidebar.is-folded .nav-badge { @apply absolute top-0.5 right-1 px-1 text-[10px] leading-4; }
+.sidebar.is-folded .sidebar-user { @apply px-2.5; }
+.sidebar.is-folded .user-card { @apply justify-center px-0; }
+.sidebar.is-folded .user-menu { @apply right-auto left-2.5 w-48; }
+.nav-rule { @apply mx-2 my-2 border-t border-black/[0.07]; }
+
+.sidebar-nav { @apply flex-1 space-y-3 overflow-y-auto px-3 pt-4 pb-3; }
+.nav-section-label { @apply px-3 pb-1.5 text-[11px] font-semibold tracking-[0.06em] text-zinc-500 uppercase; }
+.nav-section-toggle { @apply flex w-full items-center gap-1.5 hover:text-brand-600; }
+.nav-section-chevron { @apply size-3.5 transition; }
+.nav-section-chevron.is-open { @apply rotate-90; }
+.nav-items { @apply space-y-0.5; }
+.nav-footer { @apply space-y-0.5 border-t border-black/[0.07] pt-3; }
+
+/* Menu items: the current page is red, the others go grey on hover */
+.nav-link { @apply flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[14.5px] text-zinc-800 transition hover:bg-black/[0.04]; }
+.nav-link.active { @apply bg-[#c41a12] font-semibold text-white shadow-[0_6px_14px_-8px_rgba(196,26,18,0.8)] hover:bg-[#c41a12]; }
+.nav-icon { @apply size-[18px] shrink-0 text-zinc-700; }
+.nav-link.active .nav-icon { @apply text-white; }
+.nav-label { @apply flex-1 text-left; }
+.nav-badge { @apply rounded-full bg-brand-600 px-1.5 text-[11px] leading-[18px] font-semibold text-white tabular-nums; }
+.nav-link.active .nav-badge { @apply bg-white text-brand-600; }
+.nav-section-toggle .nav-badge { @apply ml-auto text-[10.5px] leading-4; }
+
+/* Name card at the bottom, with a menu that opens upward */
+.sidebar-user { @apply relative border-t border-black/[0.07] p-3; }
+.user-card { @apply flex w-full items-center gap-3 rounded-xl bg-white px-3 py-2.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.06] transition hover:bg-zinc-50; }
+.user-card-initials { @apply grid size-9 shrink-0 place-items-center rounded-full bg-[#c41a12] text-[12px] font-semibold text-white; }
+.user-card-text { @apply min-w-0 flex-1 leading-tight; }
+.user-card-name { @apply truncate text-[14px] font-semibold text-zinc-900; }
+.user-card-role { @apply truncate text-[11.5px] text-zinc-500; }
+.user-card-more { @apply size-4 text-zinc-500; }
+.user-menu { @apply absolute right-3 bottom-[72px] left-3 z-40 rounded-xl border border-line bg-white p-1.5 shadow-xl; }
+.user-menu-item { @apply flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50; }
+.user-menu-item.danger { @apply text-red-600 hover:bg-red-50; }
+
+/* Click-away layer behind open menus */
+.click-away { @apply fixed inset-0 z-30; }
+
+/* Avatar */
+.avatar { @apply grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-300 to-brand-500 text-[12px] font-semibold text-white; }
+.avatar.dark { @apply bg-white/15 bg-none; }
+.avatar.light { @apply bg-white bg-none text-brand-600; }
+
+.logo { @apply shrink-0 object-contain; }
+
+/* Top bar */
+.topbar { @apply sticky top-0 z-20 flex h-[72px] shrink-0 items-center gap-3 bg-canvas px-4 sm:px-6 lg:px-8; }
+.topbar-menu { @apply lg:hidden; }
+.topbar-greeting { @apply hidden min-w-0 leading-tight md:block; }
+.topbar-hello { @apply text-[17px] font-semibold tracking-tight text-zinc-900; }
+.topbar-role { @apply text-[13px] text-zinc-500; }
+.topbar-spacer { @apply flex-1; }
+.topbar-search { @apply relative hidden w-[320px] sm:block; }
+.topbar-search-icon { @apply pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-500; }
+.topbar-search-input { @apply h-10 w-full rounded-xl border border-line bg-panel pr-3 pl-9 text-sm outline-none placeholder:text-zinc-400 focus:border-zinc-300 focus:bg-white; }
+
+/* Notification bell and panel */
+.bell { @apply relative; }
+.bell-plain { @apply relative rounded-lg p-2 text-zinc-600 hover:bg-zinc-100; }
+.bell-count { @apply absolute -top-1.5 -right-1.5 grid min-w-[18px] place-items-center rounded-full bg-brand-500 px-1 text-[10px] leading-[18px] font-bold text-white ring-2 ring-white; }
+.bell-panel { @apply absolute right-0 z-40 mt-2 w-[380px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-line bg-white text-zinc-900 shadow-2xl; }
+.bell-panel-head { @apply flex items-center justify-between px-4 py-3; }
+.bell-panel-title { @apply text-sm font-semibold; }
+.bell-read-all { @apply text-xs font-medium text-brand-600 hover:underline; }
+.bell-list { @apply max-h-[420px] overflow-y-auto border-t border-line; }
+.bell-empty { @apply px-4 py-10 text-center text-sm text-zinc-500; }
+.bell-item { @apply flex w-full gap-3 border-b border-zinc-100 px-4 py-3 text-left hover:bg-zinc-50; }
+.bell-item.unread { @apply bg-brand-50/40; }
+.bell-dot { @apply mt-1.5 size-2 shrink-0 rounded-full bg-transparent; }
+.bell-item.unread .bell-dot { @apply bg-brand-500; }
+.bell-body { @apply min-w-0 flex-1; }
+.bell-title { @apply block text-[13px] font-medium; }
+.bell-message { @apply mt-0.5 block text-[12.5px] text-zinc-600; }
+.bell-time { @apply mt-1 block text-[11px] text-zinc-400; }
+
+/* 404 */
+.not-found { @apply py-24 text-center; }
+.not-found-code { @apply text-5xl font-semibold text-zinc-300; }
+.not-found-text { @apply mt-2 text-zinc-500; }
+.not-found-link { @apply mt-4 inline-block text-sm font-medium text-brand-600 hover:underline; }
+}

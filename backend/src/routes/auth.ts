@@ -19,6 +19,7 @@ export function publicUser(u: AuthUser) {
     role: { id: u.roleId, code: u.roleCode, name: u.roleName },
     permissions: [...u.permissions].sort(),
     locationIds: u.locationIds,
+    branchIds: u.branchIds,
     isTemporary: u.isTemporary,
     mustChangePassword: u.mustChangePassword,
     validUntil: u.validUntil,

@@ -5,12 +5,15 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Card, Empty, Loading, PageHeader, Pager, Progress, SearchInput, Segmented, StatusPill, Tabs } from '../components/ui';
 import { api, qs } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { fmtDateTime, fmtNum, relTime } from '../lib/format';
 
 const F = [['', 'Live', 'ACTIVE,OVERDUE,SCHEDULED'], ['OVERDUE', 'Overdue', 'OVERDUE'], ['ACTIVE', 'Active', 'ACTIVE'], ['SCHEDULED', 'Scheduled', 'SCHEDULED'], ['SUBMITTED', 'Submitted', 'SUBMITTED'], ['CANCELLED', 'Cancelled', 'CANCELLED']] as const;
 type Tab = 'assignments' | 'recounts';
 
 export default function Assignments() {
+  const { user } = useAuth();
+  const isAccountant = user!.role.code === 'ACCOUNTANT';
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'assignments';
   const recounts = useQuery({ queryKey: ['recounts', 'all'], queryFn: () => api.get<any[]>('/recounts') });

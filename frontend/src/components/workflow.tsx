@@ -3,8 +3,10 @@ import clsx from 'clsx';
 import { CalendarClock, CheckSquare, Layers, Square, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { fmtDateTime, fmtMoney, fmtNum, fmtSigned, relTime, toLocalInput } from '../lib/format';
 import { Badge, Button, Field, Input, Loading, Modal, Notice, Select, StatusPill, Textarea, useToast } from './ui';
+import './workflow.css';
 
 /** Rack group = part of Rack & Bin before the first dash ("30-L-M-N" -> "30", "01-A-01" -> "01"). */
 export const rackOf = (rb: string) => (rb || '—').split('-')[0];
@@ -29,6 +31,22 @@ export function useRangeSelection(order: number[]) {
   };
   const setMany = (ids: number[], on: boolean) => setSel((prev) => { const n = new Set(prev); ids.forEach((i) => (on ? n.add(i) : n.delete(i))); return n; });
   return { sel, toggle, setMany, clear: () => setSel(new Set()), setSel };
+}
+
+/** "Start now" or "Schedule" choice used by both assignment modals. */
+function StartMode({ mode, onChange }: { mode: 'now' | 'schedule'; onChange: (m: 'now' | 'schedule') => void }) {
+  return (
+    <div>
+      <span className="label">Start</span>
+      <div className="start-mode">
+        {(['now', 'schedule'] as const).map((m) => (
+          <button key={m} onClick={() => onChange(m)} className={clsx('start-mode-btn', mode === m && 'is-active')}>
+            {m === 'now' ? <><Zap className="size-4" /> Now</> : <><CalendarClock className="size-4" /> Schedule</>}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 const queryKeysToRefresh = ['session', 'session-items', 'dashboard', 'assignments', 'recounts', 'discrepancies', 'approvals', 'sessions', 'review'];
@@ -99,7 +117,7 @@ export function AssignmentBuilder({ open, onClose, sessionId, type }: { open: bo
   const selectedRacks = useMemo(() => new Set(rows.filter((r) => sel.has(r.id)).map((r) => `${r.sloc}·${rackOf(r.rackBin)}`)), [rows, sel]);
   const partialGroups = groups.filter((g) => selectedRacks.has(g.rack) && !g.ids.every((i) => sel.has(i)));
   const gaps = useMemo(() => {
-    // count separate selected runs in source order — more than one run means non-contiguous racks
+    // count the separate runs of selected items; more than one means the racks aren't next to each other
     let runs = 0, inRun = false;
     order.forEach((id) => { if (sel.has(id)) { if (!inRun) runs++; inRun = true; } else inRun = false; });
     return runs;
@@ -131,7 +149,7 @@ export function AssignmentBuilder({ open, onClose, sessionId, type }: { open: bo
       title={isRecount ? 'Assign recount' : 'New Counter assignment'}
       description={isRecount ? 'Select items with a pending recount. Counters who already counted an item are not eligible.' : 'Select materials manually in Rack & Bin order. Click a rack header to take the whole rack; Shift-click selects a range.'}
       footer={<>
-        <span className="mr-auto self-center text-[13px] text-zinc-500">{sel.size} selected</span>
+        <span className="modal-footer-count">{sel.size} selected</span>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button onClick={() => create.mutate()} loading={create.isPending} disabled={!sel.size || !counterId || (!!chosenCounter && excluded.has(chosenCounter.username))}>
           {mode === 'now' ? 'Create & activate' : 'Schedule assignment'}
@@ -141,41 +159,41 @@ export function AssignmentBuilder({ open, onClose, sessionId, type }: { open: bo
       {items.isLoading ? <Loading /> : !rows.length ? (
         <Notice>{isRecount ? 'There are no pending recount requests in this session.' : 'Every material in this session is already assigned. Add more materials from the Materials tab.'}</Notice>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
-          <div className="min-w-0">
-            <div className="mb-2 flex flex-wrap items-center gap-1.5">
-              <button onClick={() => setRackFilter('')} className={clsx('rounded-md px-2 py-1 text-xs font-medium', !rackFilter ? 'bg-ink-900 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200')}>All racks</button>
+        <div className="builder">
+          <div className="builder-main">
+            <div className="rack-chips">
+              <button onClick={() => setRackFilter('')} className={clsx('rack-chip all-racks', !rackFilter && 'is-filter')}>All racks</button>
               {groups.map((g, i) => {
                 const all = g.ids.every((id) => sel.has(id));
                 const some = !all && g.ids.some((id) => sel.has(id));
                 return (
                   <button key={g.rack + i} onClick={() => setRackFilter(rackFilter === g.rack ? '' : g.rack)}
-                    className={clsx('rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset', rackFilter === g.rack ? 'bg-ink-900 text-white ring-ink-900' : all ? 'bg-brand-600 text-white ring-brand-600' : some ? 'bg-brand-50 text-brand-700 ring-brand-300' : 'bg-white text-zinc-600 ring-zinc-200 hover:bg-zinc-50')}>
-                    {g.rack.replace('·', ' · Rack ')} <span className="opacity-70">({g.ids.length})</span>
+                    className={clsx('rack-chip', rackFilter === g.rack ? 'is-filter' : all ? 'is-all' : some && 'is-some')}>
+                    {g.rack.replace('·', ' · Rack ')} <span className="rack-chip-count">({g.ids.length})</span>
                   </button>
                 );
               })}
             </div>
-            <div className="max-h-[52vh] overflow-y-auto rounded-lg border border-line scroll-thin">
+            <div className="builder-table scroll-thin">
               <table className="tbl">
                 <thead><tr><th className="w-8" /><th>Rack & Bin</th><th>Mat Code</th><th>Description</th><th>Unit</th>{isRecount && <th>Counted by</th>}</tr></thead>
                 <tbody>
                   {groups.filter((g) => !rackFilter || g.rack === rackFilter).map((g, gi) => {
                     const all = g.ids.every((id) => sel.has(id));
                     return [
-                      <tr key={`h${gi}`} className="cursor-pointer" onClick={() => setMany(g.ids, !all)}>
-                        <td colSpan={isRecount ? 6 : 5} className="!bg-zinc-50 !py-1.5 text-xs font-semibold text-zinc-600">
-                          <span className="inline-flex items-center gap-2">{all ? <CheckSquare className="size-4 text-brand-600" /> : <Square className="size-4 text-zinc-400" />}<Layers className="size-3.5" /> {g.rack.replace('·', ' · Rack ')} — {g.ids.length} items</span>
+                      <tr key={`h${gi}`} className="rack-row" onClick={() => setMany(g.ids, !all)}>
+                        <td colSpan={isRecount ? 6 : 5}>
+                          <span className="rack-row-label">{all ? <CheckSquare className="rack-check is-on" /> : <Square className="rack-check" />}<Layers className="size-3.5" /> {g.rack.replace('·', ' · Rack ')} — {g.ids.length} items</span>
                         </td>
                       </tr>,
                       ...visible.filter((r) => g.ids.includes(r.id)).map((r) => (
-                        <tr key={r.id} className={clsx('cursor-pointer select-none', sel.has(r.id) && 'selected')} onClick={(e) => toggle(r.id, e.shiftKey)}>
-                          <td><input type="checkbox" readOnly checked={sel.has(r.id)} className="size-4 accent-brand-600" /></td>
+                        <tr key={r.id} className={clsx('pick-row', sel.has(r.id) && 'selected')} onClick={(e) => toggle(r.id, e.shiftKey)}>
+                          <td><input type="checkbox" readOnly checked={sel.has(r.id)} className="row-check" /></td>
                           <td className="mono font-medium">{r.rackBin || '—'}</td>
                           <td className="mono text-zinc-600">{r.matCode}</td>
-                          <td className="max-w-[280px] truncate">{r.description}</td>
-                          <td className="text-zinc-500">{r.unit}</td>
-                          {isRecount && <td className="mono text-xs text-zinc-500">{prevBySessionItem.get(r.id)?.join(', ')}</td>}
+                          <td className="cell-desc">{r.description}</td>
+                          <td className="wf-muted">{r.unit}</td>
+                          {isRecount && <td className="mono wf-meta">{prevBySessionItem.get(r.id)?.join(', ')}</td>}
                         </tr>
                       )),
                     ];
@@ -184,7 +202,7 @@ export function AssignmentBuilder({ open, onClose, sessionId, type }: { open: bo
               </table>
             </div>
             {(partialGroups.length > 0 || gaps > 1) && !isRecount && (
-              <div className="mt-3">
+              <div className="wf-gap">
                 <Notice tone="warning">
                   {partialGroups.length > 0 && <>Rack{partialGroups.length > 1 ? 's' : ''} <b>{partialGroups.map((g) => g.rack.split('·')[1]).join(', ')}</b> {partialGroups.length > 1 ? 'are' : 'is'} only partly selected. </>}
                   {gaps > 1 && <>The selection has {gaps} separate blocks in Rack & Bin order. </>}
@@ -194,7 +212,7 @@ export function AssignmentBuilder({ open, onClose, sessionId, type }: { open: bo
             )}
           </div>
 
-          <div className="space-y-4">
+          <div className="wf-side">
             <Field label="Counter" hint={isRecount && excluded.size ? `Not eligible: ${[...excluded].join(', ')}` : 'Only Counters with valid temporary logins are listed.'}>
               <Select value={counterId} onChange={(e) => setCounterId(e.target.value)}>
                 <option value="">Select a Counter…</option>
@@ -206,25 +224,178 @@ export function AssignmentBuilder({ open, onClose, sessionId, type }: { open: bo
               </Select>
             </Field>
             {chosenCounter && (
-              <div className="rounded-lg bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
+              <div className="wf-info">
                 Login valid until <b>{fmtDateTime(chosenCounter.validUntil)}</b> ({relTime(chosenCounter.validUntil)})
               </div>
             )}
-            <div>
-              <span className="label">Start</span>
-              <div className="grid grid-cols-2 gap-2">
-                {(['now', 'schedule'] as const).map((m) => (
-                  <button key={m} onClick={() => setMode(m)} className={clsx('flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-[13px] font-medium', mode === m ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-zinc-300 text-zinc-600 hover:bg-zinc-50')}>
-                    {m === 'now' ? <><Zap className="size-4" /> Now</> : <><CalendarClock className="size-4" /> Schedule</>}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <StartMode mode={mode} onChange={setMode} />
             {mode === 'schedule' && <Field label="Activates at" hint="The Counter sees the materials only from this time."><Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} /></Field>}
             <Field label="Deadline"><Input type="datetime-local" value={deadlineAt} onChange={(e) => setDeadlineAt(e.target.value)} /></Field>
             {credWarn && <Notice tone="warning">This Counter's login expires before the deadline. Extend it on the Counters page.</Notice>}
             <Field label="Label (optional)"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Racks 28–29" /></Field>
             {chosenCounter && excluded.has(chosenCounter.username) && <Notice tone="warning">{chosenCounter.username} already counted some selected items and cannot recount them.</Notice>}
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ Divide the list evenly among Counters
+/** Same split as the server: consecutive blocks in Rack & Bin order, sizes differ by at most one. */
+export function splitEvenly<T>(list: T[], parts: number): T[][] {
+  if (parts <= 0) return [];
+  const base = Math.floor(list.length / parts);
+  const extra = list.length % parts;
+  const out: T[][] = [];
+  let at = 0;
+  for (let i = 0; i < parts; i++) {
+    const size = base + (i < extra ? 1 : 0);
+    out.push(list.slice(at, at + size));
+    at += size;
+  }
+  return out;
+}
+
+export function SplitAssignmentModal({ open, onClose, sessionId }: { open: boolean; onClose: () => void; sessionId: number }) {
+  const toast = useToast();
+  const refresh = useRefreshWorkflow();
+  const items = useQuery({
+    queryKey: ['session-items', sessionId, 'split'],
+    queryFn: () => api.get<any>(`/sessions/${sessionId}/items?status=UNASSIGNED&pageSize=5000`),
+    enabled: open,
+  });
+  const counters = useQuery({ queryKey: ['counters', 'active'], queryFn: () => api.get<any[]>('/counters?active=1'), enabled: open });
+  const session = useQuery({ queryKey: ['session', sessionId], queryFn: () => api.get<any>(`/sessions/${sessionId}`), enabled: open });
+  const rows: any[] = items.data?.rows ?? [];
+  const list: any[] = (counters.data ?? []).filter((c) => c.credentialStatus === 'ACTIVE' && new Date(c.validUntil) > new Date());
+
+  const [picked, setPicked] = useState<number[]>([]);
+  const [mode, setMode] = useState<'now' | 'schedule'>('now');
+  const [startAt, setStartAt] = useState(() => toLocalInput(new Date(Date.now() + 3600_000)));
+  const [deadlineAt, setDeadlineAt] = useState(() => toLocalInput(new Date(Date.now() + 8 * 3600_000)));
+
+  useEffect(() => {
+    if (!open) return;
+    setPicked([]);
+    const s = session.data;
+    const planned = s?.scheduledStartAt ? new Date(s.scheduledStartAt) : null;
+    if (planned && planned.getTime() > Date.now() + 60_000) {
+      setMode('schedule');
+      setStartAt(toLocalInput(planned));
+      setDeadlineAt(toLocalInput(s.plannedEndAt ? new Date(s.plannedEndAt) : new Date(planned.getTime() + 8 * 3600_000)));
+    } else {
+      setMode('now');
+      setDeadlineAt(toLocalInput(s?.plannedEndAt && new Date(s.plannedEndAt).getTime() > Date.now() ? new Date(s.plannedEndAt) : new Date(Date.now() + 8 * 3600_000)));
+    }
+  }, [open, session.data?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // keep the chosen Counters in list order so the preview matches what is saved
+  const chosen = list.filter((c) => picked.includes(c.id));
+  const blocks = splitEvenly(rows, chosen.length);
+  const start = mode === 'now' ? new Date() : new Date(startAt);
+  const deadline = new Date(deadlineAt);
+  const windowError = !deadlineAt ? 'Choose a deadline' : deadline <= start ? 'The deadline must be after the start' : null;
+  const expiring = chosen.filter((c) => new Date(c.validUntil) < deadline);
+  const tooMany = chosen.length > rows.length;
+  const toggle = (id: number) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+
+  const run = useMutation({
+    mutationFn: () => api.post<any>(`/sessions/${sessionId}/assignments/split`, {
+      counterIds: chosen.map((c) => c.id),
+      startAt: start.toISOString(),
+      deadlineAt: deadline.toISOString(),
+    }),
+    onSuccess: (r) => {
+      toast.ok(`List divided among ${r.assignments.length} Counter${r.assignments.length === 1 ? '' : 's'}`,
+        mode === 'now' ? `${r.total.toLocaleString()} materials. Counting can start now.` : `${r.total.toLocaleString()} materials. Starts ${fmtDateTime(start)}.`);
+      refresh();
+      onClose();
+    },
+    onError: (e) => toast.err(e, 'Could not divide the list'),
+  });
+
+  return (
+    <Modal open={open} onClose={onClose} size="xl" title="Divide among Counters"
+      description="Choose the Counters. The remaining material list is split into equal parts in Rack & Bin order, one part per Counter."
+      footer={<>
+        <span className="modal-footer-count">
+          {chosen.length ? `${rows.length.toLocaleString()} materials → ${chosen.length} Counter${chosen.length === 1 ? '' : 's'}` : 'Choose at least one Counter'}
+        </span>
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button onClick={() => run.mutate()} loading={run.isPending} disabled={!chosen.length || !!windowError || tooMany || !rows.length}>
+          {mode === 'now' ? 'Divide & start' : 'Divide & schedule'}
+        </Button>
+      </>}>
+      {items.isLoading || counters.isLoading ? <Loading /> : !rows.length ? (
+        <Notice>Every material in this stock count is already assigned.</Notice>
+      ) : (
+        <div className="split">
+          <div className="split-main">
+            <section>
+              <div className="split-head">
+                <h4 className="wf-heading">Counters</h4>
+                {list.length > 0 && (
+                  <button className="split-select-all" onClick={() => setPicked(picked.length === list.length ? [] : list.map((c) => c.id))}>
+                    {picked.length === list.length ? 'Clear' : 'Select all'}
+                  </button>
+                )}
+              </div>
+              {!list.length ? <Notice tone="warning">No Counter has a valid login right now. Issue Counter logins first.</Notice> : (
+                <div className="split-counters">
+                  {list.map((c) => {
+                    const on = picked.includes(c.id);
+                    return (
+                      <button key={c.id} type="button" onClick={() => toggle(c.id)}
+                        className={clsx('counter-option', on && 'is-on')}>
+                        <span className="counter-option-check">{on && <CheckSquare className="size-3.5" />}</span>
+                        <span className="counter-option-text">
+                          <span className="counter-option-name">{c.fullName}</span>
+                          <span className="counter-option-meta"><span className="mono">{c.username}</span> · login until {fmtDateTime(c.validUntil)}{c.openAssignments ? ` · ${c.openAssignments} open` : ''}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {chosen.length > 0 && (
+              <section>
+                <h4 className="wf-heading">How the list is divided</h4>
+                <div className="wf-table-frame">
+                  <table className="tbl">
+                    <thead><tr><th>Part</th><th>Counter</th><th className="num">Materials</th><th>Rack & Bin range</th></tr></thead>
+                    <tbody>
+                      {chosen.map((c, i) => {
+                        const b = blocks[i] ?? [];
+                        return (
+                          <tr key={c.id}>
+                            <td className="split-part">{i + 1}</td>
+                            <td><div>{c.fullName}</div><div className="mono wf-meta">{c.username}</div></td>
+                            <td className="num split-count">{b.length.toLocaleString()}</td>
+                            <td className="mono split-range">{b.length ? `${b[0].sloc} ${b[0].rackBin} → ${b[b.length - 1].sloc} ${b[b.length - 1].rackBin}` : '—'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {tooMany && <div className="wf-gap"><Notice tone="warning">There are only {rows.length} materials left — choose at most {rows.length} Counters.</Notice></div>}
+              </section>
+            )}
+          </div>
+
+          <div className="wf-side">
+            <div className="tile split-total">
+              <div className="split-total-caption">Materials to divide</div>
+              <div className="split-total-value">{rows.length.toLocaleString()}</div>
+              <div className="split-total-caption">{chosen.length ? `About ${Math.ceil(rows.length / chosen.length).toLocaleString()} each` : 'Not yet assigned to anyone'}</div>
+            </div>
+            <StartMode mode={mode} onChange={setMode} />
+            {mode === 'schedule' && <Field label="Starts at" hint="Counters see their part only from this time."><Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} /></Field>}
+            <Field label="Deadline" error={windowError ?? undefined}><Input type="datetime-local" value={deadlineAt} onChange={(e) => setDeadlineAt(e.target.value)} /></Field>
+            {expiring.length > 0 && <Notice tone="warning">{expiring.map((c) => c.username).join(', ')}: login expires before the deadline. Extend it on the Counter logins page.</Notice>}
           </div>
         </div>
       )}
@@ -239,26 +410,26 @@ export function ItemHistoryModal({ itemId, onClose }: { itemId: number | null; o
   return (
     <Modal open={!!itemId} onClose={onClose} size="lg" title={it ? it.description : 'Item history'} description={it ? `${it.matCode} · ${it.plant}/${it.sloc} · Rack & Bin ${it.rackBin} · ${data.item.sessionCode}` : undefined}>
       {isLoading || !data ? <Loading /> : (
-        <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[['Book balance', `${fmtNum(it.bookQty)} ${it.unit}`], ['Latest count', it.finalQty === null ? '—' : `${fmtNum(it.finalQty)} ${it.unit}`], ['Attempts', it.attempts], ['Status', <StatusPill key="s" status={it.status} />]].map(([l, v]) => (
-              <div key={l as string} className="rounded-lg bg-zinc-50 px-3 py-2"><div className="text-xs text-zinc-500">{l}</div><div className="mt-0.5 font-semibold">{v}</div></div>
+        <div className="history">
+          <div className="history-facts">
+            {[['Book balance at count', `${fmtNum(it.bookQty)} ${it.unit}`], ['Latest count', it.finalQty === null ? '—' : `${fmtNum(it.finalQty)} ${it.unit}`], ['Attempts', it.attempts], ['Status', <StatusPill key="s" status={it.status} />]].map(([l, v]) => (
+              <div key={l as string} className="history-fact"><div className="wf-meta">{l}</div><div className="history-fact-value">{v}</div></div>
             ))}
           </div>
           <div>
-            <h4 className="mb-2 text-sm font-semibold">Count attempts</h4>
-            {!data.counts.length ? <p className="text-sm text-zinc-500">Not counted yet.</p> : (
-              <ol className="relative space-y-3 border-l-2 border-zinc-200 pl-5">
+            <h4 className="wf-heading">Count attempts</h4>
+            {!data.counts.length ? <p className="history-empty">Not counted yet.</p> : (
+              <ol className="timeline">
                 {data.counts.map((c: any) => (
-                  <li key={c.id} className="relative">
-                    <span className="absolute top-1 -left-[27px] grid size-3 place-items-center rounded-full bg-white ring-2 ring-brand-500" />
-                    <div className="flex flex-wrap items-baseline gap-x-3 text-sm">
+                  <li key={c.id} className="timeline-item">
+                    <span className="timeline-dot" />
+                    <div className="timeline-line">
                       <b>Attempt {c.attempt}</b>
                       <span>Counted <b className="tabular-nums">{fmtNum(c.countedQty)}</b></span>
-                      <span className={Number(c.shortQty) === 0 ? 'text-emerald-700' : 'text-red-700'}>Short {fmtNum(c.shortQty)}</span>
+                      <span className={Number(c.shortQty) === 0 ? 'short-ok' : 'short-bad'}>Short {fmtNum(c.shortQty)}</span>
                     </div>
-                    <div className="text-xs text-zinc-500"><span className="mono">{c.counter}</span> ({c.counterName}) · {c.assignmentCode} · {fmtDateTime(c.submittedAt)}</div>
-                    {c.remarks && <div className="mt-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">“{c.remarks}”</div>}
+                    <div className="wf-meta"><span className="mono">{c.counter}</span> ({c.counterName}) · {c.assignmentCode} · {fmtDateTime(c.submittedAt)}</div>
+                    {c.remarks && <div className="timeline-remark">“{c.remarks}”</div>}
                   </li>
                 ))}
               </ol>
@@ -266,30 +437,30 @@ export function ItemHistoryModal({ itemId, onClose }: { itemId: number | null; o
           </div>
           {data.recounts.length > 0 && (
             <div>
-              <h4 className="mb-2 text-sm font-semibold">Recount requests</h4>
+              <h4 className="wf-heading">Recount requests</h4>
               {data.recounts.map((r: any) => (
-                <div key={r.id} className="flex items-center justify-between border-b border-zinc-100 py-1.5 text-[13px]">
-                  <span>{r.reason} <span className="text-zinc-400">— {r.requestedBy}, {fmtDateTime(r.requestedAt)}</span></span>
+                <div key={r.id} className="history-row">
+                  <span>{r.reason} <span className="history-row-by">— {r.requestedBy}, {fmtDateTime(r.requestedAt)}</span></span>
                   <StatusPill status={r.status} />
                 </div>
               ))}
             </div>
           )}
           {data.discrepancy && (
-            <div className="rounded-lg border border-line p-3 text-[13px]">
-              <div className="mb-1 flex items-center justify-between"><b>Discrepancy #{data.discrepancy.discrepancy_id}</b><StatusPill status={data.discrepancy.status} /></div>
+            <div className="history-box">
+              <div className="history-box-head"><b>Discrepancy #{data.discrepancy.discrepancy_id}</b><StatusPill status={data.discrepancy.status} /></div>
               <div>Difference {fmtSigned(data.discrepancy.difference)} {it.unit} · value {fmtMoney(data.discrepancy.value_difference)}</div>
-              {data.discrepancy.resolution_note && <div className="mt-1 text-zinc-600">{data.discrepancy.resolution_note}</div>}
+              {data.discrepancy.resolution_note && <div className="history-box-note">{data.discrepancy.resolution_note}</div>}
             </div>
           )}
           {data.approvals.length > 0 && (
             <div>
-              <h4 className="mb-2 text-sm font-semibold">Stock adjustment approvals</h4>
+              <h4 className="wf-heading">Stock adjustment approvals</h4>
               {data.approvals.map((a: any) => (
-                <div key={a.id} className="border-b border-zinc-100 py-2 text-[13px]">
-                  <div className="flex items-center justify-between"><span>{fmtNum(a.previousQty)} → <b>{fmtNum(a.proposedQty)}</b> · proposed by {a.requestedBy}</span><StatusPill status={a.decision} /></div>
-                  <div className="text-zinc-500">{a.justification}</div>
-                  {a.decidedBy && <div className="text-xs text-zinc-500">Decided by {a.decidedBy} · {fmtDateTime(a.decidedAt)}{a.remarks ? ` — “${a.remarks}”` : ''}</div>}
+                <div key={a.id} className="history-approval">
+                  <div className="history-approval-head"><span>{fmtNum(a.previousQty)} → <b>{fmtNum(a.proposedQty)}</b> · proposed by {a.requestedBy}</span><StatusPill status={a.decision} /></div>
+                  <div className="wf-muted">{a.justification}</div>
+                  {a.decidedBy && <div className="wf-meta">Decided by {a.decidedBy} · {fmtDateTime(a.decidedAt)}{a.remarks ? ` — “${a.remarks}”` : ''}</div>}
                 </div>
               ))}
             </div>
@@ -301,46 +472,75 @@ export function ItemHistoryModal({ itemId, onClose }: { itemId: number | null; o
 }
 
 // ------------------------------------------------------------------ Resolve discrepancy
+type Decision = 'RECOUNT' | 'PROPOSE_ADJUSTMENT' | 'ACCEPT_BOOK';
+
+/**
+ * Decide what to do with a discrepancy: count it again (a different Counter), change the book balance
+ * (Branch Manager approves), or keep the book balance. `disc` needs id (discrepancy), sessionItemId and attempts.
+ */
 export function ResolveModal({ disc, onClose }: { disc: any | null; onClose: () => void }) {
   const toast = useToast();
   const refresh = useRefreshWorkflow();
-  const [resolution, setResolution] = useState<'PROPOSE_ADJUSTMENT' | 'ACCEPT_BOOK'>('PROPOSE_ADJUSTMENT');
+  const { can } = useAuth();
+  const cfg = useQuery({ queryKey: ['config'], queryFn: () => api.get<any[]>('/config'), enabled: !!disc });
+  const maxAttempts = Number(cfg.data?.find((c) => c.key === 'max_count_attempts')?.value ?? 3);
+  const recountAllowed = !!disc?.sessionItemId && can('recount.manage');
+  const recountLeft = recountAllowed && Number(disc?.attempts ?? 0) < maxAttempts;
+  const [resolution, setResolution] = useState<Decision>('PROPOSE_ADJUSTMENT');
   const [note, setNote] = useState('');
   const [qty, setQty] = useState('');
   useEffect(() => { if (disc) { setResolution('PROPOSE_ADJUSTMENT'); setNote(''); setQty(String(disc.countedQty)); } }, [disc]);
+  // a first or second count that differs is most often a counting slip: suggest counting again
+  useEffect(() => { if (disc && cfg.data) setResolution(recountLeft ? 'RECOUNT' : 'PROPOSE_ADJUSTMENT'); }, [disc, cfg.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMutation({
-    mutationFn: () => api.post(`/discrepancies/${disc.id}/resolve`, { resolution, note, proposedQty: resolution === 'PROPOSE_ADJUSTMENT' ? Number(qty) : undefined }),
-    onSuccess: () => { toast.ok(resolution === 'ACCEPT_BOOK' ? 'Discrepancy closed' : 'Adjustment sent for Branch Manager approval'); refresh(); onClose(); },
+    mutationFn: () => resolution === 'RECOUNT'
+      ? api.post('/recounts', { sessionItemIds: [disc.sessionItemId], reason: note })
+      : api.post(`/discrepancies/${disc.id}/resolve`, { resolution, note, proposedQty: resolution === 'PROPOSE_ADJUSTMENT' ? Number(qty) : undefined }),
+    onSuccess: () => {
+      if (resolution === 'RECOUNT') toast.ok('Sent for a recount', 'Next, give it to a different Counter: open the Recounts tab on the Counter assignments page.');
+      else toast.ok(resolution === 'ACCEPT_BOOK' ? 'Book balance kept — discrepancy closed' : 'New balance sent to the Branch Manager for approval');
+      refresh(); onClose();
+    },
     onError: (e) => toast.err(e),
   });
   if (!disc) return null;
   const change = Number(qty) - Number(disc.bookQty);
+  const options: [Decision, string, string][] = [
+    ...(recountAllowed ? [['RECOUNT', 'Count it again', recountLeft
+      ? `A different Counter counts it again before you decide. This would be count ${Number(disc.attempts) + 1} of ${maxAttempts}.`
+      : `All ${maxAttempts} counts have been used — choose one of the options below.`] as [Decision, string, string]] : []),
+    ['PROPOSE_ADJUSTMENT', 'Change the book balance', 'The stock really is different. The new balance applies after the Branch Manager approves it.'],
+    ['ACCEPT_BOOK', 'Keep the book balance', 'The count or the recording was wrong. Closes the discrepancy without changing stock.'],
+  ];
+  const submitLabel = resolution === 'RECOUNT' ? 'Send for recount' : resolution === 'ACCEPT_BOOK' ? 'Close discrepancy' : 'Send for approval';
   return (
-    <Modal open onClose={onClose} title="Resolve discrepancy" description={`${disc.matCode} · ${disc.description}`}
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => m.mutate()} loading={m.isPending} disabled={note.trim().length < 5 || (resolution === 'PROPOSE_ADJUSTMENT' && (qty === '' || Number(qty) < 0))}>{resolution === 'ACCEPT_BOOK' ? 'Close discrepancy' : 'Send for approval'}</Button></>}>
-      <div className="mb-4 grid grid-cols-3 gap-2 text-center text-sm">
-        <div className="rounded-lg bg-zinc-50 py-2"><div className="text-xs text-zinc-500">Book</div><b className="tabular-nums">{fmtNum(disc.bookQty)}</b></div>
-        <div className="rounded-lg bg-zinc-50 py-2"><div className="text-xs text-zinc-500">Counted (attempt {disc.attempts})</div><b className="tabular-nums">{fmtNum(disc.countedQty)}</b></div>
-        <div className="rounded-lg bg-red-50 py-2 text-red-800"><div className="text-xs">Difference</div><b className="tabular-nums">{fmtSigned(disc.difference)}</b></div>
+    <Modal open onClose={onClose} title="Decide what to do" description={`${disc.matCode} · ${disc.description}`}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => m.mutate()} loading={m.isPending} disabled={note.trim().length < 5 || (resolution === 'RECOUNT' && !recountLeft) || (resolution === 'PROPOSE_ADJUSTMENT' && (qty === '' || Number(qty) < 0))}>{submitLabel}</Button></>}>
+      <div className="resolve-compare">
+        <div className="resolve-cell"><div className="wf-meta">Book</div><b className="tabular-nums">{fmtNum(disc.bookQty)}</b></div>
+        <div className="resolve-cell"><div className="wf-meta">Counted (count {disc.attempts} of {maxAttempts})</div><b className="tabular-nums">{fmtNum(disc.countedQty)}</b></div>
+        <div className="resolve-cell is-diff"><div className="wf-meta">Difference</div><b className="tabular-nums">{fmtSigned(disc.difference)}</b></div>
       </div>
-      <div className="space-y-2">
-        {([
-          ['PROPOSE_ADJUSTMENT', 'Propose official stock adjustment', 'Book balance will change after the Branch Manager approves.'],
-          ['ACCEPT_BOOK', 'Keep book balance (counting/recording error)', 'Closes the discrepancy; no stock change. Explain why.'],
-        ] as const).map(([k, t, d]) => (
-          <label key={k} className={clsx('flex cursor-pointer gap-3 rounded-lg border p-3', resolution === k ? 'border-brand-500 bg-brand-50/50' : 'border-zinc-200 hover:bg-zinc-50')}>
-            <input type="radio" className="mt-1 accent-brand-600" checked={resolution === k} onChange={() => setResolution(k)} />
-            <span><span className="block text-sm font-medium">{t}</span><span className="text-xs text-zinc-500">{d}</span></span>
-          </label>
-        ))}
+      <div className="resolve-options">
+        {options.map(([k, t, d]) => {
+          const off = k === 'RECOUNT' && !recountLeft;
+          return (
+            <label key={k} className={clsx('resolve-option', resolution === k && 'is-active', off && 'is-disabled')}>
+              <input type="radio" className="resolve-radio" disabled={off} checked={resolution === k} onChange={() => setResolution(k)} />
+              <span><span className="resolve-option-title">{t}{k === 'RECOUNT' && recountLeft && <span className="resolve-suggested">Suggested</span>}</span><span className="wf-meta">{d}</span></span>
+            </label>
+          );
+        })}
       </div>
       {resolution === 'PROPOSE_ADJUSTMENT' && (
-        <Field label="Adjust book balance to" className="mt-4" hint={`Change ${fmtSigned(change)} · value ${fmtMoney(change * Number(disc.unitPrice))}`}>
+        <Field label="Adjust book balance to" className="wf-field-gap" hint={`Change ${fmtSigned(change)} · value ${fmtMoney(change * Number(disc.unitPrice))}`}>
           <Input type="number" min={0} step="any" value={qty} onChange={(e) => setQty(e.target.value)} />
         </Field>
       )}
-      <Field label={resolution === 'ACCEPT_BOOK' ? 'Reason' : 'Justification'} className="mt-4">
-        <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={resolution === 'ACCEPT_BOOK' ? 'e.g. Items found in receiving bay after count' : 'e.g. Damaged stock written off – incident report IR-114'} />
+      <Field label={resolution === 'RECOUNT' ? 'Why count it again?' : resolution === 'ACCEPT_BOOK' ? 'Reason' : 'Justification'} className="wf-field-gap">
+        <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={
+          resolution === 'RECOUNT' ? 'e.g. Large difference — check the second bin and the receiving bay'
+            : resolution === 'ACCEPT_BOOK' ? 'e.g. Items found in receiving bay after count' : 'e.g. Damaged stock written off – incident report IR-114'} />
       </Field>
     </Modal>
   );
@@ -362,14 +562,12 @@ export function RecountModal({ items, onClose, maxAttempts }: { items: any[] | n
   return (
     <Modal open onClose={onClose} title={`Request recount (${items.length})`} size="sm"
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => m.mutate()} loading={m.isPending} disabled={reason.trim().length < 3 || maxed.length > 0}>Request recount</Button></>}>
-      <p className="text-sm text-zinc-600">The original Counter will not be able to perform the recount. Earlier count results are kept.</p>
-      {maxed.length > 0 && <div className="mt-3"><Notice tone="warning">{maxed.length} item(s) already used all {maxAttempts} attempts — resolve them instead.</Notice></div>}
-      <div className="mt-3 max-h-40 overflow-y-auto rounded-lg border border-line text-[13px] scroll-thin">
-        {items.map((i) => <div key={i.id} className="flex justify-between border-b border-zinc-100 px-3 py-1.5"><span className="mono">{i.rackBin}</span><span className="truncate pl-3">{i.description}</span><Badge>{i.attempts} done</Badge></div>)}
+      <p className="recount-lead">The original Counter will not be able to perform the recount. Earlier count results are kept.</p>
+      {maxed.length > 0 && <div className="wf-gap"><Notice tone="warning">{maxed.length} item(s) already used all {maxAttempts} attempts — resolve them instead.</Notice></div>}
+      <div className="recount-items scroll-thin">
+        {items.map((i) => <div key={i.id} className="recount-item"><span className="mono">{i.rackBin}</span><span className="recount-item-desc">{i.description}</span><Badge>{i.attempts} done</Badge></div>)}
       </div>
-      <Field label="Reason" className="mt-4"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Large variance on high-value item" /></Field>
+      <Field label="Reason" className="wf-field-gap"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Large variance on high-value item" /></Field>
     </Modal>
   );
 }
-
-

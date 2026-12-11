@@ -30,7 +30,8 @@ export function splitSql(sql: string): string[] {
 async function main() {
   const file = path.resolve(__dirname, '../../../database/schema.sql');
   const sql = fs.readFileSync(file, 'utf8').replace(/\bcpstl_ims\b/g, env.db.database);
-  const conn = await mysql.createConnection({ host: env.db.host, port: env.db.port, user: env.db.user, password: env.db.password });
+  const { database: _db, ...server } = env.db; // connect to the server only; the schema creates the database
+  const conn = await mysql.createConnection(server);
   const statements = splitSql(sql);
   for (const s of statements) await conn.query(s);
   await conn.end();

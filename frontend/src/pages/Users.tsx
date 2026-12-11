@@ -1,32 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Eye, KeyRound, Pencil, Power, ShieldCheck, UserPlus } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import {
   Badge, Button, Card, ConfirmDialog, DetailList, Drawer, Empty, Field, Input, Loading, Modal, Notice, PageHeader, Pager, SearchInput, SecretReveal, Segmented,
-  Select, StatusPill, Tabs, useToast, PasswordChoice, emptyPassword, passwordProblems, type PasswordValue,
+  Select, StatusPill, Tabs, useToast, DefaultPasswordNote,
 } from '../components/ui';
 import { api, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { fmtDateTime, initials, relTime } from '../lib/format';
 
 type Tab = 'users' | 'roles' | 'access';
-const COMPANY_WIDE = ['HEAD', 'FINANCE_MANAGER', 'ACCOUNTANT'];
+const COMPANY_WIDE = ['HEAD', 'FINANCE_MANAGER'];
 
 export default function UsersPage() {
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'users';
   return (
     <>
-      <PageHeader eyebrow="Administration" title="Users & roles" description="Staff accounts, what each role may do, and which branches each person can access. Counters are managed under Counters." />
+      <PageHeader eyebrow="People & access" title="Staff accounts" description="Add and manage staff and choose which branches people can see." actions={<Link to="/roles"><Button variant="secondary">Roles & permissions</Button></Link>} />
       <Tabs<Tab> value={tab} onChange={(t) => setParams({ tab: t })} tabs={[
-        { key: 'users', label: 'Staff accounts' },
-        { key: 'roles', label: 'Roles & permissions' },
-        { key: 'access', label: 'Access by branch' },
+        { key: 'users', label: 'Staff' },
+        { key: 'access', label: 'Who sees which branch' },
       ]} />
-      {tab === 'users' && <UserList openNew={params.get('new') === '1'} />}
-      {tab === 'roles' && <RoleMatrix />}
+      {tab === 'users' && <UserList openNew={params.get('new') === '1'} initialRole={params.get('role') ?? ''} />}
+      {tab === 'roles' && <Navigate to="/roles" replace />}
       {tab === 'access' && <AccessByBranch />}
     </>
   );
@@ -34,12 +33,12 @@ export default function UsersPage() {
 
 const PAGE = 20;
 
-function UserList({ openNew }: { openNew: boolean }) {
+function UserList({ openNew, initialRole }: { openNew: boolean; initialRole: string }) {
   const toast = useToast();
   const qc = useQueryClient();
   const { user: me } = useAuth();
   const [q, setQ] = useState('');
-  const [role, setRole] = useState('');
+  const [role, setRole] = useState(initialRole);
   const [status, setStatus] = useState('');
   const [locationId, setLocationId] = useState('');
   const [page, setPage] = useState(1);
@@ -131,13 +130,13 @@ function UserList({ openNew }: { openNew: boolean }) {
         onEdit={() => { setEdit(view); setView(null); }} onReset={() => setReset(view)} onToggle={() => setToggle(view)} />
       <UserModal u={edit} onClose={() => setEdit(null)} roles={roles.data?.roles ?? []} locations={locations.data ?? []} />
       <ConfirmDialog open={!!reset} onClose={() => setReset(null)} title={`Reset password for ${reset?.username}?`} confirmLabel="Reset password" loading={doReset.isPending}
-        description="A temporary password is generated. The user must choose a new one the next time they sign in." onConfirm={() => doReset.mutate(reset)} />
+        description="Their password goes back to the default password. They must choose a new one the next time they sign in." onConfirm={() => doReset.mutate(reset)} />
       <ConfirmDialog open={!!toggle} onClose={() => setToggle(null)} danger={toggle?.status === 'ACTIVE'} loading={doToggle.isPending}
         title={toggle?.status === 'ACTIVE' ? `Deactivate ${toggle?.fullName}?` : `Activate ${toggle?.fullName}?`}
         confirmLabel={toggle?.status === 'ACTIVE' ? 'Deactivate account' : 'Activate account'}
         description={toggle?.status === 'ACTIVE' ? 'They will be signed out and can no longer sign in. Their history stays in the audit trail.' : 'They will be able to sign in again with their current password.'}
         onConfirm={() => doToggle.mutate(toggle)} />
-      <Modal open={!!pw} onClose={() => setPw(null)} title="Temporary password" size="sm" footer={<Button onClick={() => setPw(null)}>Done</Button>}>{pw && <SecretReveal username={pw.username} password={pw.password} />}</Modal>
+      <Modal open={!!pw} onClose={() => setPw(null)} title="Password reset" size="sm" footer={<Button onClick={() => setPw(null)}>Done</Button>}>{pw && <SecretReveal username={pw.username} password={pw.password} />}</Modal>
     </>
   );
 }
@@ -192,12 +191,12 @@ function AccessByBranch() {
       <div className="mb-4">
         <Notice icon={<ShieldCheck className="size-4" />}>
           <b>{wide.length}</b> Finance and administration users can access every location: {wide.map((u) => u.fullName).join(', ')}.
-          Branch and Stock Managers only see the branches assigned to them.
+          Accountants, Branch Managers and Stock Managers only see the branches assigned to them.
         </Notice>
       </div>
       <Card padded={false}>
         <table className="tbl">
-          <thead><tr><th>Branch / depot</th><th>Branch Managers</th><th>Stock Managers</th><th>Other assigned users</th></tr></thead>
+          <thead><tr><th>Branch / depot</th><th>Branch Managers</th><th>Accountants</th><th>Stock Managers</th><th>Other assigned users</th></tr></thead>
           <tbody>
             {locations.data!.map((l) => {
               const here = active.filter((u) => u.locationIds.includes(l.id));
@@ -206,8 +205,9 @@ function AccessByBranch() {
                 <tr key={l.id}>
                   <td><div className="flex items-center gap-2"><span className="mono font-semibold">{l.code}</span><Badge tone={l.type === 'DEPOT' ? 'violet' : 'info'}>{l.type.toLowerCase()}</Badge></div><div className="text-[13px] text-zinc-500">{l.name}</div></td>
                   <td className="text-[13px]">{bm.length ? names(bm) : l.status === 'ACTIVE' ? <span className="font-medium text-amber-700">No Branch Manager — adjustments can't be approved</span> : names([])}</td>
+                  <td className="text-[13px]">{names(here.filter((u) => u.roleCode === 'ACCOUNTANT'))}</td>
                   <td className="text-[13px]">{names(here.filter((u) => u.roleCode === 'STOCK_MANAGER'))}</td>
-                  <td className="text-[13px]">{names(here.filter((u) => !['BRANCH_MANAGER', 'STOCK_MANAGER'].includes(u.roleCode)))}</td>
+                  <td className="text-[13px]">{names(here.filter((u) => !['BRANCH_MANAGER', 'ACCOUNTANT', 'STOCK_MANAGER'].includes(u.roleCode)))}</td>
                 </tr>
               );
             })}
@@ -224,21 +224,21 @@ function UserModal({ u, onClose, roles, locations }: { u: any; onClose: () => vo
   const qc = useQueryClient();
   const [f, setF] = useState<any>({});
   const [created, setCreated] = useState<any>(null);
-  const [pw, setPw] = useState<PasswordValue>(emptyPassword);
-  const [mustChange, setMustChange] = useState(true);
-  useEffect(() => { if (u) { setCreated(null); setPw(emptyPassword()); setMustChange(true); setF({ username: u.username ?? '', fullName: u.fullName ?? '', roleCode: u.roleCode ?? 'ACCOUNTANT', designation: u.designation ?? '', phone: u.phone ?? '', email: u.email ?? '', locationIds: u.locationIds ?? [], status: u.status === 'DISABLED' ? 'DISABLED' : 'ACTIVE' }); } }, [u]);
+  useEffect(() => { if (u) { setCreated(null); setF({ username: u.username ?? '', fullName: u.fullName ?? '', roleCode: u.roleCode ?? 'ACCOUNTANT', designation: u.designation ?? '', phone: u.phone ?? '', email: u.email ?? '', locationIds: u.locationIds ?? [], status: u.status === 'DISABLED' ? 'DISABLED' : 'ACTIVE' }); } }, [u]);
   const role = roles.find((r) => r.code === f.roleCode);
   const scoped = role && !role.permissions.includes('scope.all');
+  // Accountants see only the branches they work for, and are offered when a count is planned there
+  const isAccountant = f.roleCode === 'ACCOUNTANT';
   const m = useMutation({
-    mutationFn: () => (u.id ? api.put(`/users/${u.id}`, f) : api.post('/users', { ...f, password: pw.mode === 'set' ? pw.password : undefined, mustChangePassword: mustChange })),
-    onSuccess: (r: any) => { qc.invalidateQueries({ queryKey: ['users'] }); if (r.temporaryPassword) setCreated({ username: f.username, password: r.temporaryPassword }); else { toast.ok(u.id ? 'User saved' : 'User created', u.id ? undefined : 'They can sign in with the password you set.'); onClose(); } },
+    mutationFn: () => (u.id ? api.put(`/users/${u.id}`, f) : api.post('/users', f)),
+    onSuccess: (r: any) => { qc.invalidateQueries({ queryKey: ['users'] }); if (r.temporaryPassword) setCreated({ username: f.username, password: r.temporaryPassword }); else { toast.ok(u.id ? 'User saved' : 'User created'); onClose(); } },
     onError: (e) => toast.err(e),
   });
   if (!u) return null;
   const set = (k: string) => (e: any) => setF((x: any) => ({ ...x, [k]: e.target.value }));
   return (
     <Modal open onClose={onClose} title={u.id ? `Edit ${u.username}` : 'Add staff user'}
-      footer={created ? <Button onClick={onClose}>Done</Button> : <><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} disabled={!u.id && passwordProblems(pw).length > 0} onClick={() => m.mutate()}>{u.id ? 'Save' : 'Create user'}</Button></>}>
+      footer={created ? <Button onClick={onClose}>Done</Button> : <><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} onClick={() => m.mutate()}>{u.id ? 'Save' : 'Create user'}</Button></>}>
       {created ? <SecretReveal username={created.username} password={created.password} /> : (
         <div className="grid grid-cols-2 gap-3">
           <Field label="Full name"><Input value={f.fullName} onChange={set('fullName')} /></Field>
@@ -248,8 +248,9 @@ function UserModal({ u, onClose, roles, locations }: { u: any; onClose: () => vo
           <Field label="Phone"><Input value={f.phone} onChange={set('phone')} /></Field>
           <Field label="Email (optional)"><Input value={f.email} onChange={set('email')} /></Field>
           <div className="col-span-2">
-            <span className="label">Location scope</span>
-            {!scoped ? <p className="text-[13px] text-zinc-500">This role has access to all locations.</p> : (
+            <span className="label">{isAccountant ? 'Branches this accountant works for' : 'Location scope'}</span>
+            {isAccountant && <p className="mb-2 text-[13px] text-zinc-500">The accountant sees only these branches: their stock counts, Counter assignments, discrepancies, reports and material lists. Only these accountants can be chosen for a stock count there. With none ticked, the accountant sees nothing.</p>}
+            {!scoped && !isAccountant ? <p className="text-[13px] text-zinc-500">This role has access to all locations.</p> : (
               <div className="flex flex-wrap gap-2">
                 {locations.map((l) => (
                   <label key={l.id} className={clsx('flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm', f.locationIds.includes(l.id) ? 'border-brand-500 bg-brand-50' : 'border-zinc-200')}>
@@ -262,12 +263,7 @@ function UserModal({ u, onClose, roles, locations }: { u: any; onClose: () => vo
           </div>
           {!u.id && (
             <div className="col-span-2 border-t border-line pt-4">
-              <PasswordChoice value={pw} onChange={setPw}>
-                <label className="flex items-center gap-2 text-[13px] text-zinc-700">
-                  <input type="checkbox" className="size-4 accent-ink-900" checked={mustChange} onChange={(e) => setMustChange(e.target.checked)} />
-                  Ask them to choose their own password at first sign-in
-                </label>
-              </PasswordChoice>
+              <DefaultPasswordNote note="They sign in with this password and are asked to choose their own straight away." />
             </div>
           )}
           {u.id && <Field label="Status"><Select value={f.status} onChange={set('status')}><option value="ACTIVE">Active</option><option value="DISABLED">Disabled</option></Select></Field>}
@@ -277,57 +273,3 @@ function UserModal({ u, onClose, roles, locations }: { u: any; onClose: () => vo
   );
 }
 
-function RoleMatrix() {
-  const { can } = useAuth();
-  const toast = useToast();
-  const qc = useQueryClient();
-  const { data, isLoading } = useQuery({ queryKey: ['roles'], queryFn: () => api.get<any>('/roles') });
-  const [draft, setDraft] = useState<Record<number, Set<string>>>({});
-  useEffect(() => { if (data) setDraft(Object.fromEntries(data.roles.map((r: any) => [r.id, new Set(r.permissions)]))); }, [data]);
-  const modules = useMemo(() => {
-    const m = new Map<string, any[]>();
-    data?.permissions.forEach((p: any) => m.set(p.module, [...(m.get(p.module) ?? []), p]));
-    return [...m.entries()];
-  }, [data]);
-  const dirty = data?.roles.filter((r: any) => { const d = draft[r.id]; return d && (d.size !== r.permissions.length || r.permissions.some((p: string) => !d.has(p))); }) ?? [];
-  const save = useMutation({
-    mutationFn: async () => { for (const r of dirty) await api.put(`/roles/${r.id}/permissions`, { permissions: [...draft[r.id]] }); },
-    onSuccess: () => { toast.ok('Permissions saved', 'Changes apply at each user’s next request.'); qc.invalidateQueries({ queryKey: ['roles'] }); },
-    onError: (e) => toast.err(e),
-  });
-  if (isLoading || !data) return <Loading />;
-  const editable = can('role.manage');
-  return (
-    <>
-      <div className="mb-3 flex items-center gap-3">
-        <Notice icon={<ShieldCheck className="size-4" />}>Changes apply immediately to everyone in the role and are recorded in the audit trail.</Notice>
-        <div className="flex-1" />
-        {editable && <Button disabled={!dirty.length} loading={save.isPending} onClick={() => save.mutate()}>Save {dirty.length ? `(${dirty.length} role${dirty.length > 1 ? 's' : ''})` : ''}</Button>}
-      </div>
-      <Card padded={false}>
-        <div className="max-h-[70vh] overflow-auto scroll-thin">
-          <table className="tbl">
-            <thead><tr><th className="min-w-[260px]">Permission</th>{data.roles.map((r: any) => <th key={r.id} className="text-center">{r.name.replace(' (System Administrator)', '')}<div className="font-normal normal-case">{r.activeUsers} users</div></th>)}</tr></thead>
-            <tbody>
-              {modules.map(([mod, perms]) => [
-                <tr key={mod}><td colSpan={data.roles.length + 1} className="!bg-zinc-50 !py-1.5 text-xs font-semibold tracking-wide text-zinc-500 uppercase">{mod}</td></tr>,
-                ...perms.map((p: any) => (
-                  <tr key={p.code}>
-                    <td><div className="text-[13px]">{p.description}</div></td>
-                    {data.roles.map((r: any) => (
-                      <td key={r.id} className="text-center">
-                        <input type="checkbox" className="size-4 accent-brand-600" disabled={!editable || (r.code === 'COUNTER' && p.code !== 'count.submit')}
-                          checked={draft[r.id]?.has(p.code) ?? false}
-                          onChange={(e) => setDraft((d) => { const n = new Set(d[r.id]); if (e.target.checked) n.add(p.code); else n.delete(p.code); return { ...d, [r.id]: n }; })} />
-                      </td>
-                    ))}
-                  </tr>
-                )),
-              ])}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-    </>
-  );
-}

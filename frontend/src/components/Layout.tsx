@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
-  Bell, BookOpenCheck, Building2, ClipboardCheck, ClipboardList, FileSpreadsheet, FileText, KeyRound, LayoutGrid, LogOut,
-  Menu, MoreHorizontal, Package, PanelLeft, Scale, ScrollText, Search, Settings, ShieldCheck, Stamp, UserCog, Users, X,
+  Bell, BookOpenCheck, Building2, ChevronRight, ClipboardCheck, ClipboardList, FileSpreadsheet, FileText, KeyRound, LayoutGrid, LogOut,
+  Menu, MoreHorizontal, Package, PanelLeft, PanelLeftOpen, Scale, ScrollText, Search, Settings, ShieldCheck, SlidersHorizontal, Stamp, UserCog, Users, X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -10,10 +10,143 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { initials, relTime } from '../lib/format';
 import { ChangePasswordModal } from '../pages/Profile';
+import './Layout.css';
 
-interface NavItem { to: string; label: string; icon: ReactNode; perms: string[]; badge?: (k: any, unread: number) => number }
-const ic = 'size-[18px]';
-const NAV: { section?: string; items: NavItem[] }[] = [
+interface NavItem { to: string; label: string; icon: ReactNode; perms: string[]; badge?: (k: any, unread: number) => number; hint?: string }
+interface NavSection { section?: string; items: NavItem[]; collapsible?: boolean }
+const ic = 'nav-icon';
+
+/**
+ * Menu for the System Administrator (Head), grouped by task. Pages they rarely need
+ * are tucked under "More" rather than removed.
+ */
+const ADMIN_NAV: NavSection[] = [
+  {
+    items: [
+      { to: '/', label: 'Dashboard', icon: <LayoutGrid className={ic} />, perms: ['dashboard.view'], hint: 'Key figures, charts and what needs your attention' },
+    ],
+  },
+  {
+    section: 'People & access',
+    items: [
+      { to: '/users', label: 'Staff accounts', icon: <Users className={ic} />, perms: ['user.manage'], hint: 'Add staff, change roles, branch access and passwords' },
+      { to: '/roles', label: 'Roles & permissions', icon: <SlidersHorizontal className={ic} />, perms: ['role.manage', 'user.manage'], hint: 'Choose what each role is allowed to do' },
+      { to: '/counters', label: 'Counter logins', icon: <KeyRound className={ic} />, perms: ['counter.issue', 'counter.reset.authorize'], badge: (k) => k.pendingResets, hint: 'Temporary logins for people who count stock' },
+      { to: '/security', label: 'Security', icon: <ShieldCheck className={ic} />, perms: ['user.manage'], hint: 'Password resets, failed sign-ins and expiring logins' },
+    ],
+  },
+  {
+    section: 'Organisation',
+    items: [
+      { to: '/locations', label: 'Branches & stores', icon: <Building2 className={ic} />, perms: ['location.manage'], hint: 'Plants, branches, depots and their stores' },
+      { to: '/inventory', label: 'Material list', icon: <Package className={ic} />, perms: ['material.view'], hint: 'Every branch and store, opened as a spreadsheet' },
+    ],
+  },
+  {
+    section: 'Stock counting',
+    items: [
+      { to: '/sessions', label: 'Stock counts', icon: <ClipboardList className={ic} />, perms: ['session.view'], hint: 'Plan and follow stock counts' },
+      { to: '/discrepancies', label: 'Discrepancies', icon: <Scale className={ic} />, perms: ['discrepancy.view'], badge: (k) => k.openDiscrepancies, hint: 'Where the counted quantity differs from the book balance' },
+    ],
+  },
+  {
+    section: 'Records',
+    items: [
+      { to: '/reports', label: 'Reports', icon: <FileSpreadsheet className={ic} />, perms: ['report.view'], hint: 'Download reports as Excel or PDF' },
+      { to: '/audit', label: 'Activity log', icon: <ScrollText className={ic} />, perms: ['audit.view'], hint: 'Who did what, and when' },
+    ],
+  },
+  {
+    section: 'More',
+    collapsible: true,
+    items: [
+      { to: '/assignments', label: 'Counter assignments', icon: <ClipboardCheck className={ic} />, perms: ['assignment.manage'], badge: (k) => k.overdueAssignments, hint: 'Who is counting what, and deadlines' },
+      { to: '/review', label: 'Check counts', icon: <BookOpenCheck className={ic} />, perms: ['count.review'], hint: 'Confirm submitted counts' },
+      { to: '/approvals', label: 'Adjustment approvals', icon: <Stamp className={ic} />, perms: ['adjustment.approve'], badge: (k) => k.pendingApprovals, hint: 'Approve official stock changes' },
+      { to: '/documents', label: 'Item documents', icon: <FileText className={ic} />, perms: ['document.generate'], hint: 'PDF or Excel lists of selected materials' },
+      { to: '/notifications', label: 'Notifications', icon: <Bell className={ic} />, perms: ['dashboard.view'], badge: (_k, unread) => unread, hint: 'All your messages' },
+    ],
+  },
+];
+
+/**
+ * Menu for the Finance Manager. Same style as the System Administrator's, but the
+ * stock-count pages come first because counting is their main job.
+ */
+const FINANCE_NAV: NavSection[] = [
+  {
+    items: [
+      { to: '/', label: 'Dashboard', icon: <LayoutGrid className={ic} />, perms: ['dashboard.view'], hint: 'Key figures, charts and what needs your attention' },
+    ],
+  },
+  {
+    section: 'Stock counting',
+    items: [
+      { to: '/sessions', label: 'Stock counts', icon: <ClipboardList className={ic} />, perms: ['session.view'], hint: 'Plan and follow stock counts' },
+      { to: '/assignments', label: 'Assignments', icon: <ClipboardCheck className={ic} />, perms: ['assignment.manage'], badge: (k) => k.overdueAssignments, hint: 'Who is counting what, and deadlines' },
+      { to: '/review', label: 'Check counts', icon: <BookOpenCheck className={ic} />, perms: ['count.review'], badge: (k) => k.awaitingVerification, hint: 'Confirm submitted counts and ask for recounts' },
+      { to: '/discrepancies', label: 'Discrepancies', icon: <Scale className={ic} />, perms: ['discrepancy.view'], badge: (k) => k.openDiscrepancies, hint: 'Where the counted quantity differs from the book balance' },
+    ],
+  },
+  {
+    section: 'People & materials',
+    items: [
+      { to: '/counters', label: 'Counter logins', icon: <KeyRound className={ic} />, perms: ['counter.issue', 'counter.reset.authorize'], badge: (k) => k.pendingResets, hint: 'Temporary logins for people who count stock' },
+      { to: '/inventory', label: 'Material list', icon: <Package className={ic} />, perms: ['material.view'], hint: 'Every branch and store, opened as a spreadsheet' },
+    ],
+  },
+  {
+    section: 'Records',
+    items: [
+      { to: '/reports', label: 'Reports', icon: <FileSpreadsheet className={ic} />, perms: ['report.view'], hint: 'Download reports as Excel or PDF' },
+      { to: '/audit', label: 'Activity log', icon: <ScrollText className={ic} />, perms: ['audit.view'], hint: 'Who did what, and when' },
+    ],
+  },
+  {
+    section: 'More',
+    collapsible: true,
+    items: [
+      { to: '/documents', label: 'Item documents', icon: <FileText className={ic} />, perms: ['document.generate'], hint: 'PDF or Excel lists of selected materials' },
+      { to: '/notifications', label: 'Notifications', icon: <Bell className={ic} />, perms: ['dashboard.view'], badge: (_k, unread) => unread, hint: 'All your messages' },
+    ],
+  },
+];
+
+/** Menu for Accountants: their daily work first, in the order they do it. The rest is under "More". */
+const ACCOUNTANT_NAV: NavSection[] = [
+  {
+    items: [
+      { to: '/', label: 'Dashboard', icon: <LayoutGrid className={ic} />, perms: ['dashboard.view'], hint: 'Your next steps and how your counts are going' },
+    ],
+  },
+  {
+    section: 'My work',
+    items: [
+      { to: '/sessions', label: 'My stock counts', icon: <ClipboardList className={ic} />, perms: ['session.view'], hint: 'Lists sent to you — divide them among Counters' },
+      { to: '/assignments', label: 'Counters at work', icon: <ClipboardCheck className={ic} />, perms: ['assignment.manage'], badge: (k) => k.overdueAssignments, hint: 'Who is counting what, and deadlines' },
+      { to: '/review', label: 'Check counts', icon: <BookOpenCheck className={ic} />, perms: ['count.review'], badge: (k) => k.awaitingVerification, hint: 'Confirm submitted counts and ask for recounts' },
+      { to: '/discrepancies', label: 'Discrepancies', icon: <Scale className={ic} />, perms: ['discrepancy.view'], badge: (k) => k.openDiscrepancies, hint: 'Counted quantity differs from the book balance' },
+    ],
+  },
+  {
+    section: 'Counters & materials',
+    items: [
+      { to: '/counters', label: 'Counter logins', icon: <KeyRound className={ic} />, perms: ['counter.issue', 'counter.reset.request'], hint: 'Give a Counter a temporary login' },
+      { to: '/inventory', label: 'Material list', icon: <Package className={ic} />, perms: ['material.view'], hint: "Your branches' stores, opened as a spreadsheet" },
+    ],
+  },
+  {
+    section: 'More',
+    collapsible: true,
+    items: [
+      { to: '/reports', label: 'Reports', icon: <FileSpreadsheet className={ic} />, perms: ['report.view'], hint: 'Download reports as Excel or PDF' },
+      { to: '/documents', label: 'Item documents', icon: <FileText className={ic} />, perms: ['document.generate'], hint: 'PDF or Excel lists of selected materials' },
+      { to: '/notifications', label: 'Notifications', icon: <Bell className={ic} />, perms: ['dashboard.view'], badge: (_k, unread) => unread, hint: 'All your messages' },
+    ],
+  },
+];
+
+const NAV: NavSection[] = [
   {
     section: 'Overview',
     items: [
@@ -26,7 +159,7 @@ const NAV: { section?: string; items: NavItem[] }[] = [
     items: [
       { to: '/sessions', label: 'Stock counts', icon: <ClipboardList className={ic} />, perms: ['session.view'] },
       { to: '/assignments', label: 'Assignments', icon: <ClipboardCheck className={ic} />, perms: ['assignment.manage'], badge: (k) => k.overdueAssignments },
-      { to: '/review', label: 'Review queue', icon: <BookOpenCheck className={ic} />, perms: ['count.review'], badge: (k) => k.awaitingVerification },
+      { to: '/review', label: 'Check counts', icon: <BookOpenCheck className={ic} />, perms: ['count.review'], badge: (k) => k.awaitingVerification },
       { to: '/discrepancies', label: 'Discrepancies', icon: <Scale className={ic} />, perms: ['discrepancy.view'], badge: (k) => k.openDiscrepancies },
       { to: '/approvals', label: 'Approvals', icon: <Stamp className={ic} />, perms: ['adjustment.approve'], badge: (k) => k.pendingApprovals },
     ],
@@ -43,7 +176,7 @@ const NAV: { section?: string; items: NavItem[] }[] = [
     items: [
       { to: '/locations', label: 'Organization', icon: <Building2 className={ic} />, perms: ['location.manage'] },
       { to: '/users', label: 'Users & roles', icon: <Users className={ic} />, perms: ['user.manage'] },
-      { to: '/counters', label: 'Counters', icon: <KeyRound className={ic} />, perms: ['counter.issue', 'counter.reset.request', 'counter.reset.authorize'], badge: (k) => k.pendingResets },
+      { to: '/counters', label: 'Counter logins', icon: <KeyRound className={ic} />, perms: ['counter.issue', 'counter.reset.request', 'counter.reset.authorize'], badge: (k) => k.pendingResets },
       { to: '/security', label: 'Security', icon: <ShieldCheck className={ic} />, perms: ['user.manage'] },
     ],
   },
@@ -51,7 +184,7 @@ const NAV: { section?: string; items: NavItem[] }[] = [
     section: 'Insights',
     items: [
       { to: '/reports', label: 'Reports', icon: <FileSpreadsheet className={ic} />, perms: ['report.view'] },
-      { to: '/audit', label: 'Audit trail', icon: <ScrollText className={ic} />, perms: ['audit.view'] },
+      { to: '/audit', label: 'Activity log', icon: <ScrollText className={ic} />, perms: ['audit.view'] },
     ],
   },
 ];
@@ -59,6 +192,9 @@ const NAV: { section?: string; items: NavItem[] }[] = [
 export function AppShell() {
   const { can } = useAuth();
   const [open, setOpen] = useState(false);
+  // Desktop: the sidebar can be folded to a strip of icons; the choice is remembered on this computer.
+  const [folded, setFolded] = useState(() => localStorage.getItem('cpstl.nav.folded') === '1');
+  const fold = (f: boolean) => { setFolded(f); localStorage.setItem('cpstl.nav.folded', f ? '1' : '0'); };
   const loc = useLocation();
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -70,19 +206,19 @@ export function AppShell() {
 
   // The frame is exactly one screen tall: the sidebar stays put and only the content column scrolls.
   return (
-    <div className="h-dvh p-0 lg:p-3">
-      <div className="flex h-full overflow-hidden bg-canvas lg:rounded-[22px] lg:shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_32px_rgba(0,0,0,0.05)]">
-        <aside className="hidden h-full w-[252px] shrink-0 border-r border-line bg-panel lg:block"><Sidebar k={k} /></aside>
+    <div className="shell">
+      <div className="shell-frame">
+        <aside className={clsx('shell-aside', folded && 'is-folded')}><Sidebar k={k} folded={folded} onToggle={() => fold(!folded)} /></aside>
         {open && (
-          <div className="fixed inset-0 z-40 lg:hidden">
-            <div className="absolute inset-0 bg-zinc-950/30" onClick={() => setOpen(false)} />
-            <div className="animate-in absolute inset-y-0 left-0 w-[268px] shadow-xl"><Sidebar k={k} /></div>
-            <button className="icon-btn absolute top-4 left-[280px]" onClick={() => setOpen(false)} aria-label="Close menu"><X className="size-4" /></button>
+          <div className="shell-drawer">
+            <div className="shell-drawer-backdrop" onClick={() => setOpen(false)} />
+            <div className="shell-drawer-panel animate-in"><Sidebar k={k} folded={false} onToggle={() => setOpen(false)} inDrawer /></div>
+            <button className="icon-btn shell-drawer-close" onClick={() => setOpen(false)} aria-label="Close menu"><X className="size-4" /></button>
           </div>
         )}
-        <div ref={scroller} className="flex min-w-0 flex-1 flex-col overflow-y-auto scroll-thin">
+        <div ref={scroller} className="shell-content scroll-thin">
           <TopBar onMenu={() => setOpen(true)} />
-          <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 pt-2 pb-10 sm:px-6 lg:px-8">
+          <main className="shell-main">
             <Outlet />
           </main>
         </div>
@@ -91,83 +227,82 @@ export function AppShell() {
   );
 }
 
-function Sidebar({ k }: { k: any }) {
+function Sidebar({ k, folded, onToggle, inDrawer }: { k: any; folded: boolean; onToggle: () => void; inDrawer?: boolean }) {
   const unread = useQuery({ queryKey: ['notifications'], queryFn: () => api.get<{ rows: any[]; unread: number }>('/notifications'), refetchInterval: 30_000 }).data?.unread ?? 0;
   const { user, can, logout } = useAuth();
   const nav = useNavigate();
+  const loc = useLocation();
   const [menu, setMenu] = useState(false);
   const [pw, setPw] = useState(false);
+  const sections = ({ HEAD: ADMIN_NAV, FINANCE_MANAGER: FINANCE_NAV, ACCOUNTANT: ACCOUNTANT_NAV } as Record<string, NavSection[]>)[user!.role.code] ?? NAV;
+  const [moreOpen, setMoreOpen] = useState(() => localStorage.getItem('cpstl.nav.more') === '1');
+  const toggleMore = (open: boolean) => { setMoreOpen(open); localStorage.setItem('cpstl.nav.more', open ? '1' : '0'); };
   return (
-    <div className="flex h-full flex-col bg-panel">
-      <div className="flex items-center gap-2.5 px-5 pt-5 pb-5">
-        <Logo />
-        <div className="flex-1 leading-tight">
-          <div className="text-[15px] font-semibold tracking-tight text-zinc-900">CPSTL Inventory</div>
-        </div>
-        <PanelLeft className="size-4 text-zinc-400" />
+    <div className={clsx('sidebar', folded && 'is-folded')}>
+      <div className="sidebar-head">
+        <span className="sidebar-logo"><Logo className="size-9" /></span>
+        <div className="sidebar-title">CPSTL Inventory</div>
+        <button type="button" className="sidebar-toggle" onClick={onToggle}
+          aria-label={inDrawer ? 'Close menu' : folded ? 'Show the full menu' : 'Fold the menu to icons'} title={inDrawer ? 'Close menu' : folded ? 'Show the full menu' : 'Fold the menu'}>
+          {folded ? <PanelLeftOpen className="size-4" /> : <PanelLeft className="size-4" />}
+        </button>
       </div>
-      <nav className="flex-1 space-y-3 overflow-y-auto px-3 pb-3 scroll-thin">
-        {NAV.map((sec, si) => {
+
+      <nav className="sidebar-nav scroll-thin">
+        {sections.map((sec, si) => {
           const items = sec.items.filter((i) => can(...i.perms));
           if (!items.length) return null;
+          // folded to icons: every item shows, without section names
+          const collapsed = !folded && sec.collapsible && !moreOpen && !items.some((i) => loc.pathname.startsWith(i.to));
+          const hidden = items.reduce((s, i) => s + (i.badge?.(k, unread) ?? 0), 0);
           return (
             <div key={si}>
-              {sec.section && <div className="px-3 pb-1 text-[11.5px] font-medium text-zinc-400">{sec.section}</div>}
-              <div className="space-y-0.5">
+              {folded ? (si > 0 && <div className="nav-rule" />) : sec.collapsible ? (
+                <button onClick={() => toggleMore(!moreOpen)} className="nav-section-label nav-section-toggle" aria-expanded={!collapsed}>
+                  <ChevronRight className={clsx('nav-section-chevron', !collapsed && 'is-open')} />
+                  {sec.section}
+                  {collapsed && hidden > 0 && <span className="nav-badge">{hidden}</span>}
+                </button>
+              ) : sec.section && <div className="nav-section-label">{sec.section}</div>}
+              {!collapsed && <div className="nav-items">
                 {items.map((i) => {
                   const n = i.badge?.(k, unread) ?? 0;
                   return (
-                    <NavLink
-                      key={i.to}
-                      to={i.to}
-                      end={i.to === '/'}
-                      className={({ isActive }) =>
-                        clsx(
-                          'flex items-center gap-3 rounded-lg px-3 py-[7px] text-[14px] transition',
-                          isActive ? 'bg-white font-medium text-zinc-900 shadow-[0_1px_2px_rgba(0,0,0,0.06),0_0_0_1px_rgba(0,0,0,0.03)]' : 'text-zinc-600 hover:bg-white/60 hover:text-zinc-900',
-                        )
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          <span className={isActive ? 'text-zinc-900' : 'text-zinc-500'}>{i.icon}</span>
-                          <span className="flex-1">{i.label}</span>
-                          {n > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] leading-[18px] font-semibold text-white tabular-nums">{n > 99 ? '99+' : n}</span>}
-                        </>
-                      )}
+                    <NavLink key={i.to} to={i.to} end={i.to === '/'} title={folded ? i.label : i.hint} aria-label={folded ? i.label : undefined} className="nav-link">
+                      {i.icon}
+                      <span className="nav-label">{i.label}</span>
+                      {n > 0 && <span className="nav-badge">{n > 99 ? '99+' : n}</span>}
                     </NavLink>
                   );
                 })}
-              </div>
+              </div>}
             </div>
           );
         })}
-        <div className="space-y-0.5 border-t border-line pt-3">
+        <div className="nav-footer">
           {can('config.manage') && (
-            <NavLink to="/settings" className={({ isActive }) => clsx('flex items-center gap-3 rounded-lg px-3 py-[7px] text-[14px]', isActive ? 'bg-white font-medium text-zinc-900 shadow-[0_1px_2px_rgba(0,0,0,0.06),0_0_0_1px_rgba(0,0,0,0.03)]' : 'text-zinc-600 hover:bg-white/60 hover:text-zinc-900')}>
-              <Settings className={clsx(ic, 'text-zinc-500')} /> Settings
-            </NavLink>
+            <NavLink to="/settings" className="nav-link" title={folded ? 'Settings' : undefined}><Settings className={ic} /> <span className="nav-label">Settings</span></NavLink>
           )}
-          <button onClick={() => { logout(); nav('/login'); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-[7px] text-[14px] text-zinc-600 hover:bg-white/60 hover:text-zinc-900">
-            <LogOut className={clsx(ic, 'text-zinc-500')} /> Logout
+          <button onClick={() => { logout(); nav('/login'); }} className="nav-link" title={folded ? 'Logout' : undefined}>
+            <LogOut className={ic} /> <span className="nav-label">Logout</span>
           </button>
         </div>
       </nav>
-      <div className="relative border-t border-line p-3">
-        <button onClick={() => setMenu((m) => !m)} className="flex w-full items-center gap-3 rounded-xl bg-white px-3 py-2.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.06),0_0_0_1px_rgba(0,0,0,0.03)]">
-          <Avatar name={user!.fullName} />
-          <div className="min-w-0 flex-1 leading-tight">
-            <div className="truncate text-[14px] font-medium text-zinc-900">{user!.fullName}</div>
-            <div className="truncate text-[11.5px] text-zinc-500">{user!.role.name}</div>
+      <div className="sidebar-user">
+        <button onClick={() => setMenu((m) => !m)} className="user-card" title={folded ? `${user!.fullName} · ${user!.role.name}` : undefined}>
+          <span className="user-card-initials">{initials(user!.fullName)}</span>
+          <div className="user-card-text">
+            <div className="user-card-name">{user!.fullName}</div>
+            <div className="user-card-role">{user!.role.name}</div>
           </div>
-          <MoreHorizontal className="size-4 text-zinc-400" />
+          <MoreHorizontal className="user-card-more" />
         </button>
         {menu && (
           <>
-            <div className="fixed inset-0 z-30" onClick={() => setMenu(false)} />
-            <div className="animate-in absolute right-3 bottom-[72px] left-3 z-40 rounded-xl border border-line bg-white p-1.5 shadow-xl">
-              <button onClick={() => { setMenu(false); setPw(true); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50"><UserCog className="size-4" /> Change password</button>
-              <button onClick={() => { logout(); nav('/login'); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50"><LogOut className="size-4" /> Sign out</button>
+            <div className="click-away" onClick={() => setMenu(false)} />
+            <div className="user-menu animate-in">
+              <button onClick={() => { setMenu(false); setPw(true); }} className="user-menu-item"><UserCog className="size-4" /> Change password</button>
+              <button onClick={() => { logout(); nav('/login'); }} className="user-menu-item danger"><LogOut className="size-4" /> Sign out</button>
             </div>
           </>
         )}
@@ -177,13 +312,14 @@ function Sidebar({ k }: { k: any }) {
   );
 }
 
-export function Avatar({ name, size = 'size-8', dark }: { name: string; size?: string; dark?: boolean }) {
-  return <span className={clsx('grid shrink-0 place-items-center rounded-full text-[12px] font-semibold', size, dark ? 'bg-white/15 text-white' : 'bg-gradient-to-br from-brand-300 to-brand-500 text-white')}>{initials(name)}</span>;
+/** Initials in a circle. Pass a Tailwind size class to make it bigger or smaller. */
+export function Avatar({ name, size = 'size-8', dark, light }: { name: string; size?: string; dark?: boolean; light?: boolean }) {
+  return <span className={clsx('avatar', size, dark && 'dark', light && 'light')}>{initials(name)}</span>;
 }
 
-/** Official CPSTL emblem. */
+/** The CPSTL logo. */
 export function Logo({ className = 'size-10' }: { className?: string }) {
-  return <img src="/cpstl-logo.png" alt="CPSTL" className={clsx('shrink-0 object-contain', className)} draggable={false} />;
+  return <img src="/cpstl-logo.png" alt="CPSTL" className={clsx('logo', className)} draggable={false} />;
 }
 
 function TopBar({ onMenu }: { onMenu: () => void }) {
@@ -198,44 +334,23 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
     setQ('');
   };
   return (
-    <header className="sticky top-0 z-20 flex h-[72px] shrink-0 items-center gap-3 bg-canvas px-4 sm:px-6 lg:px-8">
-      <button className="icon-btn lg:hidden" onClick={onMenu} aria-label="Open menu"><Menu className="size-4" /></button>
-      <div className="hidden min-w-0 leading-tight md:block">
-        <div className="text-[17px] font-semibold tracking-tight text-zinc-900">Good {hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, {user!.fullName.split(' ')[0]}</div>
-        <div className="text-[13px] text-zinc-500">{user!.role.name}{user!.locationIds === null ? ' · All locations' : ''}</div>
+    <header className="topbar">
+      <button className="icon-btn topbar-menu" onClick={onMenu} aria-label="Open menu"><Menu className="size-4" /></button>
+      <div className="topbar-greeting">
+        <div className="topbar-hello">Good {hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, {user!.fullName.split(' ')[0]}</div>
+        <div className="topbar-role">{user!.role.name}{user!.role.code === 'ACCOUNTANT' && user!.branchIds.length
+          ? ` · ${user!.branchIds.length} ${user!.branchIds.length === 1 ? 'branch' : 'branches'}`
+          : user!.locationIds === null ? ' · All locations' : ''}</div>
       </div>
-      <div className="flex-1" />
+      <div className="topbar-spacer" />
       <NotificationBell />
       {can('material.view', 'session.view') && (
-        <form onSubmit={search} className="relative hidden w-[320px] sm:block">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-500" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} className="h-10 w-full rounded-xl border border-line bg-panel pr-3 pl-9 text-sm outline-none placeholder:text-zinc-400 focus:border-zinc-300 focus:bg-white" placeholder={can('material.view') ? 'Search materials, Mat Codes…' : 'Search stock counts…'} />
+        <form onSubmit={search} className="topbar-search">
+          <Search className="topbar-search-icon" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} className="topbar-search-input" placeholder={can('material.view') ? 'Search materials, Mat Codes…' : 'Search stock counts…'} />
         </form>
       )}
-      <AccountMenu />
     </header>
-  );
-}
-
-function AccountMenu() {
-  const { logout } = useAuth();
-  const nav = useNavigate();
-  const [open, setOpen] = useState(false);
-  const [pw, setPw] = useState(false);
-  return (
-    <div className="relative">
-      <button className="icon-btn" onClick={() => setOpen((o) => !o)} aria-label="Account menu"><MoreHorizontal className="size-4" /></button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="animate-in absolute right-0 z-40 mt-2 w-52 rounded-xl border border-line bg-white p-1.5 shadow-xl">
-            <button onClick={() => { setOpen(false); setPw(true); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50"><UserCog className="size-4" /> Change password</button>
-            <button onClick={() => { logout(); nav('/login'); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50"><LogOut className="size-4" /> Sign out</button>
-          </div>
-        </>
-      )}
-      <ChangePasswordModal open={pw} onClose={() => setPw(false)} />
-    </div>
   );
 }
 
@@ -248,32 +363,32 @@ export function NotificationBell({ dark }: { dark?: boolean }) {
   const readOne = useMutation({ mutationFn: (id: number) => api.post(`/notifications/${id}/read`), onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
   const unread = data?.unread ?? 0;
   return (
-    <div className="relative">
-      <button onClick={() => setOpen((o) => !o)} className={dark ? 'relative rounded-lg p-2 text-zinc-600 hover:bg-zinc-100' : 'icon-btn'} aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}>
+    <div className="bell">
+      <button onClick={() => setOpen((o) => !o)} className={dark ? 'bell-plain' : 'icon-btn'} aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}>
         <Bell className="size-4" />
-        {unread > 0 && <span className="absolute -top-1.5 -right-1.5 grid min-w-[18px] place-items-center rounded-full bg-red-500 px-1 text-[10px] leading-[18px] font-bold text-white ring-2 ring-white">{unread > 9 ? '9+' : unread}</span>}
+        {unread > 0 && <span className="bell-count">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && (
         <>
-          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="animate-in absolute right-0 z-40 mt-2 w-[380px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-line bg-white text-zinc-900 shadow-2xl">
-            <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-sm font-semibold">Notifications</span>
-              {unread > 0 && <button onClick={() => readAll.mutate()} className="text-xs font-medium text-brand-600 hover:underline">Mark all as read</button>}
+          <div className="click-away" onClick={() => setOpen(false)} />
+          <div className="bell-panel animate-in">
+            <div className="bell-panel-head">
+              <span className="bell-panel-title">Notifications</span>
+              {unread > 0 && <button onClick={() => readAll.mutate()} className="bell-read-all">Mark all as read</button>}
             </div>
-            <div className="max-h-[420px] overflow-y-auto border-t border-line scroll-thin">
-              {!data?.rows.length && <div className="px-4 py-10 text-center text-sm text-zinc-500">You're all caught up.</div>}
+            <div className="bell-list scroll-thin">
+              {!data?.rows.length && <div className="bell-empty">You're all caught up.</div>}
               {data?.rows.map((n) => (
                 <button
                   key={n.id}
                   onClick={() => { if (!n.readAt) readOne.mutate(n.id); if (n.link) nav(n.link); setOpen(false); }}
-                  className={clsx('flex w-full gap-3 border-b border-zinc-100 px-4 py-3 text-left hover:bg-zinc-50', !n.readAt && 'bg-brand-50/40')}
+                  className={clsx('bell-item', !n.readAt && 'unread')}
                 >
-                  <span className={clsx('mt-1.5 size-2 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : 'bg-brand-500')} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-medium">{n.title}</span>
-                    <span className="mt-0.5 block text-[12.5px] text-zinc-600">{n.message}</span>
-                    <span className="mt-1 block text-[11px] text-zinc-400">{relTime(n.createdAt)}</span>
+                  <span className="bell-dot" />
+                  <span className="bell-body">
+                    <span className="bell-title">{n.title}</span>
+                    <span className="bell-message">{n.message}</span>
+                    <span className="bell-time">{relTime(n.createdAt)}</span>
                   </span>
                 </button>
               ))}
@@ -287,11 +402,10 @@ export function NotificationBell({ dark }: { dark?: boolean }) {
 
 export function NotFound() {
   return (
-    <div className="py-24 text-center">
-      <div className="text-5xl font-semibold text-zinc-300">404</div>
-      <p className="mt-2 text-zinc-500">This page doesn't exist or you don't have access to it.</p>
-      <Link to="/" className="mt-4 inline-block text-sm font-medium text-brand-600 hover:underline">Back to dashboard</Link>
+    <div className="not-found">
+      <div className="not-found-code">404</div>
+      <p className="not-found-text">This page doesn't exist or you don't have access to it.</p>
+      <Link to="/" className="not-found-link">Back to dashboard</Link>
     </div>
   );
 }
-

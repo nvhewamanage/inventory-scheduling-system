@@ -1,0 +1,31 @@
+@reference "../index.css";
+
+/* Check counts: tabs by stage, one line of help and actions, then a short table. */
+@layer components {
+  .chk-bar { @apply my-3 flex flex-col gap-3 lg:flex-row lg:items-center; }
+  .chk-help { @apply flex-1 text-[13.5px] text-zinc-600; }
+  .chk-actions { @apply flex flex-wrap items-center gap-2; }
+  .chk-search { @apply w-full sm:w-64; }
+
+  .chk-table-card { @apply overflow-hidden rounded-xl border border-line bg-white; }
+  .chk-table-wrap { @apply max-h-[62vh] overflow-auto; }
+  .chk-tick { @apply w-10; }
+  .chk-tick input { @apply size-4 accent-brand-600; }
+  .chk-bin { @apply font-medium whitespace-nowrap; }
+  .chk-material { @apply max-w-[300px] min-w-[200px] whitespace-normal; }
+  .chk-material-name { @apply block max-w-full text-left font-medium text-zinc-900 hover:text-brand-700 hover:underline; }
+  .chk-material-code { @apply block text-zinc-500; }
+  .chk-remark { @apply mt-0.5 line-clamp-2 text-xs text-amber-700; }
+  .chk-counted { @apply font-semibold text-zinc-900; }
+  .chk-attempt { @apply block text-[11.5px] whitespace-nowrap text-zinc-400; }
+  .chk-diff { @apply block font-medium; }
+  .chk-diff.is-short { @apply text-red-700; }
+  .chk-diff.is-over { @apply text-amber-700; }
+  .chk-value { @apply block text-[11.5px] whitespace-nowrap text-zinc-400; }
+  .chk-next { @apply sticky right-0 bg-white text-right whitespace-nowrap; }
+  .chk-table thead .chk-next { @apply bg-[#fafafa]; }
+  .chk-state { @apply text-[13px] font-medium; }
+  .chk-state.is-wait { @apply text-amber-700; }
+  .chk-state.is-done { @apply text-emerald-700; }
+  .chk-foot { @apply mt-2 px-1 text-[12.5px] text-zinc-400; }
+}

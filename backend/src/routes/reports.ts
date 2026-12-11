@@ -34,13 +34,13 @@ function where(u: AuthUser, f: Filters, locCol: string, dateCol?: string, sessio
 
 const REPORTS: Record<string, ReportDef> = {
   'session-progress': {
-    title: 'Session progress & completion', group: 'Counting', description: 'Item status breakdown and completion rate for each stock-count session.',
+    title: 'Stock count progress', group: 'Stock counts', description: 'How far each stock count has got: materials counted, settled and still showing a difference.',
     filters: ['location', 'dateRange', 'status'], statuses: ['DRAFT', 'ACTIVE', 'REVIEW', 'CLOSED', 'CANCELLED'],
     columns: [
-      { key: 'code', label: 'Session' }, { key: 'name', label: 'Name' }, { key: 'location', label: 'Location' },
+      { key: 'code', label: 'Stock count' }, { key: 'name', label: 'Name' }, { key: 'location', label: 'Location' },
       { key: 'status', label: 'Status', type: 'status' }, { key: 'total', label: 'Items', type: 'number' },
       { key: 'counted', label: 'Counted', type: 'number' }, { key: 'finalised', label: 'Verified/Adjusted', type: 'number' },
-      { key: 'openDisc', label: 'Open discrepancies', type: 'number' }, { key: 'pct', label: 'Complete %', type: 'number' },
+      { key: 'openDisc', label: 'Open differences', type: 'number' }, { key: 'pct', label: 'Complete %', type: 'number' },
       { key: 'createdAt', label: 'Created', type: 'date' }, { key: 'closedAt', label: 'Closed', type: 'date' },
     ],
     build: (u, f) => {
@@ -58,10 +58,10 @@ const REPORTS: Record<string, ReportDef> = {
     },
   },
   assignments: {
-    title: 'Counter assignments & deadlines', group: 'Counting', description: 'All assignments with Counter, schedule, deadline and progress.',
+    title: 'Counter assignments', group: 'Stock counts', description: 'Which Counter was given which part of a count, with start time, deadline and progress.',
     filters: ['location', 'session', 'dateRange', 'status'], statuses: ['SCHEDULED', 'ACTIVE', 'OVERDUE', 'SUBMITTED', 'CANCELLED'],
     columns: [
-      { key: 'code', label: 'Assignment' }, { key: 'type', label: 'Type' }, { key: 'session', label: 'Session' },
+      { key: 'code', label: 'Assignment' }, { key: 'type', label: 'Type' }, { key: 'session', label: 'Stock count' },
       { key: 'counter', label: 'Counter' }, { key: 'items', label: 'Items', type: 'number' }, { key: 'drafted', label: 'Counted', type: 'number' },
       { key: 'startAt', label: 'Start', type: 'date' }, { key: 'deadlineAt', label: 'Deadline', type: 'date' },
       { key: 'submittedAt', label: 'Submitted', type: 'date' }, { key: 'status', label: 'Status', type: 'status' },
@@ -80,10 +80,10 @@ const REPORTS: Record<string, ReportDef> = {
     },
   },
   overdue: {
-    title: 'Overdue & incomplete assignments', group: 'Counting', description: 'Assignments past their deadline or still incomplete.',
+    title: 'Late counting', group: 'Stock counts', description: 'Counter assignments that passed their deadline without being finished.',
     filters: ['location', 'session'],
     columns: [
-      { key: 'code', label: 'Assignment' }, { key: 'session', label: 'Session' }, { key: 'counter', label: 'Counter' },
+      { key: 'code', label: 'Assignment' }, { key: 'session', label: 'Stock count' }, { key: 'counter', label: 'Counter' },
       { key: 'items', label: 'Items', type: 'number' }, { key: 'drafted', label: 'Counted so far', type: 'number' },
       { key: 'deadlineAt', label: 'Deadline', type: 'date' }, { key: 'hoursLate', label: 'Hours past deadline', type: 'number' }, { key: 'status', label: 'Status', type: 'status' },
     ],
@@ -101,10 +101,10 @@ const REPORTS: Record<string, ReportDef> = {
     },
   },
   discrepancies: {
-    title: 'Discrepancies (open & resolved)', group: 'Review', description: 'Differences between book balance and physical count, with value impact and resolution.',
+    title: 'Differences found', group: 'Differences', description: 'Materials whose count did not match the book balance, with the value and how each was settled.',
     filters: ['location', 'session', 'dateRange', 'status'], statuses: ['OPEN', 'RECOUNT', 'PENDING_APPROVAL', 'RESOLVED'],
     columns: [
-      { key: 'session', label: 'Session' }, { key: 'matCode', label: 'Mat Code' }, { key: 'description', label: 'Description' },
+      { key: 'session', label: 'Stock count' }, { key: 'matCode', label: 'Mat Code' }, { key: 'description', label: 'Description' },
       { key: 'rackBin', label: 'Rack & Bin' }, { key: 'bookQty', label: 'Book', type: 'number' }, { key: 'countedQty', label: 'Counted', type: 'number' },
       { key: 'difference', label: 'Difference', type: 'number' }, { key: 'valueDifference', label: 'Value (LKR)', type: 'money' },
       { key: 'attempts', label: 'Attempts', type: 'number' }, { key: 'status', label: 'Status', type: 'status' },
@@ -124,10 +124,10 @@ const REPORTS: Record<string, ReportDef> = {
     },
   },
   recounts: {
-    title: 'Recount & verification history', group: 'Review', description: 'Every count attempt per item, including recounts and who performed them.',
+    title: 'Count history', group: 'Differences', description: 'Every count of every material, including recounts, and who counted it.',
     filters: ['location', 'session', 'dateRange'],
     columns: [
-      { key: 'session', label: 'Session' }, { key: 'matCode', label: 'Mat Code' }, { key: 'description', label: 'Description' },
+      { key: 'session', label: 'Stock count' }, { key: 'matCode', label: 'Mat Code' }, { key: 'description', label: 'Description' },
       { key: 'rackBin', label: 'Rack & Bin' }, { key: 'attempt', label: 'Attempt', type: 'number' }, { key: 'counter', label: 'Counter' },
       { key: 'bookQty', label: 'Book', type: 'number' }, { key: 'countedQty', label: 'Counted', type: 'number' }, { key: 'shortQty', label: 'Short', type: 'number' },
       { key: 'submittedAt', label: 'Submitted', type: 'date' }, { key: 'itemStatus', label: 'Item status', type: 'status' },
@@ -146,10 +146,10 @@ const REPORTS: Record<string, ReportDef> = {
     },
   },
   adjustments: {
-    title: 'Stock adjustment approvals', group: 'Review', description: 'Official stock adjustments with Branch Manager decisions.',
+    title: 'Stock adjustments', group: 'Differences', description: "Book balance changes that were asked for, and the Branch Manager's decision on each.",
     filters: ['location', 'dateRange', 'status'], statuses: ['PENDING', 'APPROVED', 'REJECTED'],
     columns: [
-      { key: 'id', label: '#', type: 'number' }, { key: 'location', label: 'Location' }, { key: 'session', label: 'Session' }, { key: 'matCode', label: 'Mat Code' },
+      { key: 'id', label: '#', type: 'number' }, { key: 'location', label: 'Location' }, { key: 'session', label: 'Stock count' }, { key: 'matCode', label: 'Mat Code' },
       { key: 'description', label: 'Description' }, { key: 'previousQty', label: 'Book before', type: 'number' }, { key: 'proposedQty', label: 'Adjusted to', type: 'number' },
       { key: 'changeValue', label: 'Value change (LKR)', type: 'money' }, { key: 'requestedBy', label: 'Proposed by' }, { key: 'decision', label: 'Decision', type: 'status' },
       { key: 'decidedBy', label: 'Decided by' }, { key: 'decidedAt', label: 'Decided', type: 'date' },
@@ -170,12 +170,12 @@ const REPORTS: Record<string, ReportDef> = {
     },
   },
   'location-summary': {
-    title: 'Plant / Store summary', group: 'Inventory', description: 'Records, book value, sessions and open discrepancies per store.',
+    title: 'Store summary', group: 'Stores', description: 'Number of materials, book value and open differences for every store.',
     filters: ['location'],
     columns: [
       { key: 'location', label: 'Location' }, { key: 'type', label: 'Type' }, { key: 'sloc', label: 'SLoc' }, { key: 'store', label: 'Store' },
       { key: 'records', label: 'Stock records', type: 'number' }, { key: 'bookValue', label: 'Book value (LKR)', type: 'money' },
-      { key: 'openItems', label: 'In open counts', type: 'number' }, { key: 'openDisc', label: 'Open discrepancies', type: 'number' },
+      { key: 'openItems', label: 'In open counts', type: 'number' }, { key: 'openDisc', label: 'Open differences', type: 'number' },
       { key: 'lastCounted', label: 'Last counted', type: 'date' },
     ],
     build: (u, f) => {
@@ -193,7 +193,7 @@ const REPORTS: Record<string, ReportDef> = {
     },
   },
   'counter-activity': {
-    title: 'Counter activity', group: 'Counting', permission: 'counter.issue', description: 'Assignments, submissions and first-count accuracy per Counter (kept after credentials expire).',
+    title: 'Counter performance', group: 'Stock counts', permission: 'counter.issue', description: 'How much each Counter counted and how often their first count matched the book.',
     filters: ['dateRange'],
     columns: [
       { key: 'username', label: 'Username' }, { key: 'fullName', label: 'Name' }, { key: 'status', label: 'Account', type: 'status' },
@@ -221,7 +221,7 @@ const REPORTS: Record<string, ReportDef> = {
     },
   },
   audit: {
-    title: 'Audit trail', group: 'Audit', permission: 'audit.view', description: 'Who did what and when, including temporary Counter activity.',
+    title: 'Activity log', group: 'Activity', permission: 'audit.view', description: 'Who did what in the system and when, including Counters.',
     filters: ['dateRange'],
     columns: [
       { key: 'loggedAt', label: 'When', type: 'date' }, { key: 'username', label: 'User' }, { key: 'action', label: 'Action' },

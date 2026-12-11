@@ -4,6 +4,7 @@ import { exec, one, q } from '../db/pool';
 import { requirePerm } from '../middleware/auth';
 import { audit } from '../utils/audit';
 import { badRequest, notFound, paging, parse, str } from '../utils/http';
+import { passwordRule } from './users';
 
 const r = Router();
 
@@ -56,13 +57,14 @@ r.get('/audit', requirePerm('audit.view'), async (req, res) => {
 });
 
 // ------------------------------------------------------------------ system configuration
-r.get('/config', requirePerm('config.manage', 'session.view'), async (_req, res) => {
-  res.json(
-    await q(
-      `SELECT c.config_key AS \`key\`, c.config_value AS value, c.value_type AS type, c.description, c.updated_at AS updatedAt, u.full_name AS updatedBy
-         FROM system_config c LEFT JOIN users u ON u.user_id = c.updated_by ORDER BY c.config_key`,
-    ),
+r.get('/config', requirePerm('config.manage', 'session.view'), async (req, res) => {
+  const rows = await q<any>(
+    `SELECT c.config_key AS \`key\`, c.config_value AS value, c.value_type AS type, c.description, c.updated_at AS updatedAt, u.full_name AS updatedBy
+       FROM system_config c LEFT JOIN users u ON u.user_id = c.updated_by ORDER BY c.config_key`,
   );
+  // The default password is only shown to people who manage settings.
+  const canManage = req.user!.permissions.has('config.manage');
+  res.json(canManage ? rows : rows.filter((c) => c.key !== 'default_password'));
 });
 
 r.put('/config/:key', requirePerm('config.manage'), async (req, res) => {
@@ -73,8 +75,12 @@ r.put('/config/:key', requirePerm('config.manage'), async (req, res) => {
   if (c.value_type === 'DECIMAL' && isNaN(Number(b.value))) throw badRequest('Must be a number');
   if (c.value_type === 'BOOL' && !['true', 'false'].includes(b.value)) throw badRequest('Must be true or false');
   if (c.config_key === 'max_count_attempts' && !['2', '3'].includes(b.value)) throw badRequest('Maximum count attempts must be 2 or 3');
+  if (c.config_key === 'default_password') {
+    const ok = passwordRule.safeParse(b.value);
+    if (!ok.success) throw badRequest(ok.error.issues[0].message);
+  }
   await exec('UPDATE system_config SET config_value = ?, updated_by = ? WHERE config_key = ?', [b.value, req.user!.id, c.config_key]);
-  await audit(req.user!, { action: 'CONFIG_UPDATE', entityType: 'config', entityId: c.config_key, summary: `Changed ${c.config_key}: ${c.config_value} → ${b.value}` }, undefined, req);
+  await audit(req.user!, { action: 'CONFIG_UPDATE', entityType: 'config', entityId: c.config_key, summary: c.config_key === 'default_password' ? 'Changed the default password' : `Changed ${c.config_key}: ${c.config_value} → ${b.value}` }, undefined, req);
   res.json({ ok: true });
 });
 

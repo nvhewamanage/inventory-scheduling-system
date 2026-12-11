@@ -15,13 +15,14 @@ const META: Record<string, { group: string; label: string; help?: string; unit?:
   blind_count: { group: 'counting', label: 'Blind counting', help: 'Hide the book balance from Counters while they count.' },
   deadline_reminder_minutes: { group: 'assignments', label: 'Deadline reminder', help: 'Counters are reminded this long before an assignment is due.', unit: 'minutes' },
   counter_default_validity_hours: { group: 'credentials', label: 'Default Counter login validity', help: 'Used when a new Counter login is issued. The maximum is 31 days.', unit: 'hours' },
+  default_password: { group: 'credentials', label: 'Default password', help: 'Every new account and every password reset starts with this password. Staff must change it at first sign-in. At least 8 characters with a letter and a number.' },
 };
 
 const GROUPS: { key: string; title: string; subtitle: string; icon: ReactNode }[] = [
   { key: 'general', title: 'General', subtitle: 'Organization details used on documents', icon: <Building className="size-4" /> },
   { key: 'counting', title: 'Stock counts & recounts', subtitle: 'Rules applied while counting and reviewing', icon: <ClipboardList className="size-4" /> },
   { key: 'assignments', title: 'Assignments', subtitle: 'Counter schedules and deadlines', icon: <Timer className="size-4" /> },
-  { key: 'credentials', title: 'Temporary credentials', subtitle: 'Counter login accounts', icon: <KeyRound className="size-4" /> },
+  { key: 'credentials', title: 'Passwords & logins', subtitle: 'Default password and Counter login accounts', icon: <KeyRound className="size-4" /> },
 ];
 
 export default function Settings() {

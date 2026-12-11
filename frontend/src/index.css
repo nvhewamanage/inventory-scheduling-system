@@ -11,23 +11,23 @@
   --color-ink-700: #3f3f46;
   --color-ink-600: #52525b;
 
-  /* accent: warm orange */
-  --color-brand-50: #fff6ed;
-  --color-brand-100: #ffead5;
-  --color-brand-200: #fed1aa;
-  --color-brand-300: #fdb074;
-  --color-brand-400: #fb8c3c;
-  --color-brand-500: #f97316;
-  --color-brand-600: #ea640c;
-  --color-brand-700: #c2500c;
-  --color-brand-800: #9a4112;
+  /* accent: CPSTL red (same as the sign-in page, #DA251C) */
+  --color-brand-50: #fef3f2;
+  --color-brand-100: #fde4e2;
+  --color-brand-200: #fbcdc9;
+  --color-brand-300: #f6a7a1;
+  --color-brand-400: #ee6f66;
+  --color-brand-500: #da251c;
+  --color-brand-600: #c01f17;
+  --color-brand-700: #a11a13;
+  --color-brand-800: #851a15;
 
-  --color-flame-400: #fb923c;
-  --color-flame-500: #f97316;
-  --color-flame-600: #ea580c;
+  --color-flame-400: #ee6f66;
+  --color-flame-500: #da251c;
+  --color-flame-600: #c01f17;
 
-  /* chart roles (validated reference palette: orange + blue adjacent pair) */
-  --color-series-1: #f47230;
+  /* chart roles (brand red + blue pair) */
+  --color-series-1: #da251c;
   --color-series-2: #257de0;
   --color-status-good: #0aac23;
   --color-status-warning: #fbb315;

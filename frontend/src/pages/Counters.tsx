@@ -4,7 +4,7 @@ import { History, KeyRound, RefreshCw, ShieldOff, TimerReset, UserPlus } from 'l
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Badge, Button, Card, ConfirmDialog, Empty, Field, Input, Loading, Modal, Notice, PageHeader, SecretReveal, Select, StatusPill, Tabs, Textarea, useToast, PasswordChoice, emptyPassword, passwordProblems, type PasswordValue,
+  Badge, Button, Card, ConfirmDialog, Empty, Field, Input, Loading, Modal, Notice, PageHeader, SecretReveal, Select, StatusPill, Tabs, Textarea, useToast, DefaultPasswordNote,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -92,18 +92,17 @@ function IssueModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [from, setFrom] = useState('');
   const [until, setUntil] = useState('');
   const [result, setResult] = useState<any>(null);
-  const [pw, setPw] = useState<PasswordValue>(emptyPassword);
   useEffect(() => {
-    if (open) { setFullName(''); setUsername(''); setPhone(''); setResult(null); setPw(emptyPassword()); setFrom(toLocalInput(new Date())); const d = new Date(); d.setHours(18, 0, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); setUntil(toLocalInput(d)); }
+    if (open) { setFullName(''); setUsername(''); setPhone(''); setResult(null);setFrom(toLocalInput(new Date())); const d = new Date(); d.setHours(18, 0, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); setUntil(toLocalInput(d)); }
   }, [open]);
   const m = useMutation({
-    mutationFn: () => api.post('/counters', { fullName, username: username || undefined, phone: phone || undefined, password: pw.mode === 'set' ? pw.password : undefined, validFrom: new Date(from).toISOString(), validUntil: new Date(until).toISOString() }),
-    onSuccess: (r: any) => { qc.invalidateQueries({ queryKey: ['counters'] }); if (r.temporaryPassword) { setResult(r); toast.ok('Counter login issued'); } else { toast.ok(`Counter login ${r.username} issued`, 'They can sign in with the password you set.'); onClose(); } },
+    mutationFn: () => api.post('/counters', { fullName, username: username || undefined, phone: phone || undefined, validFrom: new Date(from).toISOString(), validUntil: new Date(until).toISOString() }),
+    onSuccess: (r: any) => { qc.invalidateQueries({ queryKey: ['counters'] }); if (r.temporaryPassword) { setResult(r); toast.ok('Counter login issued'); } else { toast.ok(`Counter login ${r.username} issued`); onClose(); } },
     onError: (e) => toast.err(e),
   });
   return (
     <Modal open={open} onClose={onClose} title="Issue temporary Counter login"
-      footer={result ? <Button onClick={onClose}>Done</Button> : <><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} disabled={fullName.trim().length < 2 || passwordProblems(pw).length > 0} onClick={() => m.mutate()}>Issue login</Button></>}>
+      footer={result ? <Button onClick={onClose}>Done</Button> : <><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} disabled={fullName.trim().length < 2} onClick={() => m.mutate()}>Issue login</Button></>}>
       {result ? <SecretReveal username={result.username} password={result.temporaryPassword} /> : (
         <div className="space-y-3">
           <Field label="Full name"><Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Person doing the counting" /></Field>
@@ -115,7 +114,7 @@ function IssueModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             <Field label="Valid from"><Input type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
             <Field label="Valid until"><Input type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} /></Field>
           </div>
-          <div className="border-t border-line pt-3"><PasswordChoice value={pw} onChange={setPw} /></div>
+          <div className="border-t border-line pt-3"><DefaultPasswordNote note="The Counter signs in with this password during the valid window." /></div>
           <Notice>No email address is needed. Sign-in is blocked outside this window; maximum 31 days.</Notice>
         </div>
       )}

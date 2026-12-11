@@ -1,0 +1,21 @@
+@reference "../index.css";
+
+/* Excel upload window for material lists. */
+@layer components {
+  .import-drop { @apply flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-zinc-300 px-6 py-8 text-center hover:border-brand-400 hover:bg-brand-50/30; }
+  .import-drop-icon { @apply mb-2 size-6 text-zinc-400; }
+  .import-drop-name { @apply text-sm font-medium; }
+  .import-drop-hint { @apply text-xs text-zinc-500; }
+  .import-template { @apply mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline; }
+  .import-template-icon { @apply size-3.5; }
+  .import-option { @apply mt-3 flex items-center gap-2 text-sm; }
+  .import-check { @apply size-4 accent-brand-600; }
+  .import-gap { @apply mt-3; }
+  .import-result { @apply mt-4 space-y-3; }
+  .import-stats { @apply grid grid-cols-3 gap-2 text-center text-sm sm:grid-cols-6; }
+  .import-stat { @apply rounded-lg bg-zinc-50 py-2; }
+  .import-stat-value { @apply text-lg font-semibold tabular-nums; }
+  .import-stat-label { @apply text-[11px] text-zinc-500; }
+  .import-sample { @apply max-h-56 overflow-auto rounded-lg border border-line; }
+  .import-desc { @apply max-w-[220px] truncate; }
+}

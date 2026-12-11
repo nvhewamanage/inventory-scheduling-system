@@ -1,20 +1,21 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
-  Ban, CalendarClock, CheckCheck, ClipboardPlus, Download, FileDown, Lock, PackagePlus, Pencil, Play, RotateCcw, Scale, Trash2, UserCheck, XCircle,
+  Ban, CalendarClock, CheckCheck, ClipboardPlus, Download, FileDown, Lock, PackagePlus, Pencil, Play, RotateCcw, Trash2, UserCheck, Users, XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { StatusBar, StatusLegend } from '../components/charts';
 import {
-  Badge, Button, Card, ConfirmDialog, Empty, ErrorBox, Field, Input, Loading, Modal, Notice, PageHeader, Pager, Progress, SearchInput, Segmented, Select, Stat,
+  Badge, Button, Card, ConfirmDialog, Empty, ErrorBox, Field, Input, Loading, Modal, Notice, PageHeader, Pager, Progress, SearchInput, Select, Stat,
   StatusPill, Tabs, Textarea, useToast,
 } from '../components/ui';
+import { CheckCounts } from '../components/CheckCounts';
 import { ScheduleAndAccountant, scheduleWindow, type ScheduleValue } from '../components/NewSessionWizard';
-import { AssignmentBuilder, ItemHistoryModal, RecountModal, ResolveModal, useRangeSelection, useRefreshWorkflow } from '../components/workflow';
+import { AssignmentBuilder, ItemHistoryModal, SplitAssignmentModal, useRangeSelection, useRefreshWorkflow } from '../components/workflow';
 import { api, download, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fmtDateTime, fmtMoney, fmtNum, fmtSigned, pct, relTime, toLocalInput } from '../lib/format';
+import { fmtDateTime, fmtMoney, fmtNum, pct, relTime, toLocalInput } from '../lib/format';
 
 type Tab = 'overview' | 'materials' | 'assignments' | 'review' | 'recounts';
 
@@ -44,13 +45,13 @@ export default function SessionDetail() {
         { key: 'overview', label: 'Overview' },
         { key: 'materials', label: 'Materials', count: st.total },
         { key: 'assignments', label: 'Assignments', count: liveAssignments },
-        { key: 'review', label: 'Review', count: st.counted + st.discrepancy },
+        { key: 'review', label: 'Check counts', count: st.counted + st.discrepancy },
         { key: 'recounts', label: 'Recounts', count: s.pendingRecounts },
       ]} />
       {tab === 'overview' && <Overview s={s} />}
       {tab === 'materials' && <Materials s={s} open={open} />}
       {tab === 'assignments' && <AssignmentsTab s={s} open={open} />}
-      {tab === 'review' && <Review s={s} open={open} />}
+      {tab === 'review' && <CheckCounts s={s} open={open} />}
       {tab === 'recounts' && <Recounts s={s} open={open} />}
     </>
   );
@@ -297,6 +298,7 @@ function AssignmentsTab({ s, open }: { s: any; open: boolean }) {
   const toast = useToast();
   const refresh = useRefreshWorkflow();
   const [builder, setBuilder] = useState<'FIRST' | 'RECOUNT' | null>(null);
+  const [split, setSplit] = useState(false);
   const [edit, setEdit] = useState<any>(null);
   const [cancel, setCancel] = useState<any>(null);
   const manage = open && can('assignment.manage');
@@ -306,16 +308,22 @@ function AssignmentsTab({ s, open }: { s: any; open: boolean }) {
     <>
       {manage && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <Notice>
-            <b>{s.stats.unassigned.toLocaleString()}</b> material(s) are not yet assigned to a Counter.
-          </Notice>
+          {s.stats.unassigned > 0 ? (
+            <div className="flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-[13.5px] text-brand-800">
+              <Users className="size-4 shrink-0" />
+              <span><b>{s.stats.unassigned.toLocaleString()}</b> material(s) are waiting to be divided among Counters.</span>
+            </div>
+          ) : (
+            <Notice tone="good">Every material is assigned to a Counter.</Notice>
+          )}
           <div className="flex-1" />
           {s.pendingRecounts > 0 && can('recount.manage') && <Button variant="secondary" icon={<RotateCcw className="size-4" />} onClick={() => setBuilder('RECOUNT')}>Assign recount ({s.pendingRecounts})</Button>}
-          <Button icon={<ClipboardPlus className="size-4" />} onClick={() => setBuilder('FIRST')} disabled={!s.stats.unassigned}>New assignment</Button>
+          <Button variant="secondary" icon={<ClipboardPlus className="size-4" />} onClick={() => setBuilder('FIRST')} disabled={!s.stats.unassigned}>Assign manually</Button>
+          <Button variant="accent" icon={<Users className="size-4" />} onClick={() => setSplit(true)} disabled={!s.stats.unassigned}>Divide among Counters</Button>
         </div>
       )}
       <Card padded={false}>
-        {!s.assignments.length ? <Empty icon={<ClipboardPlus className="size-5" />} title="No assignments yet">Create an assignment for each Counter, with a start time and a deadline.</Empty> : (
+        {!s.assignments.length ? <Empty icon={<ClipboardPlus className="size-5" />} title="No assignments yet">Use <b>Divide among Counters</b> to split the list evenly, with a start time and a deadline.</Empty> : (
           <div className="overflow-x-auto">
             <table className="tbl">
               <thead><tr><th>Assignment</th><th>Counter</th><th>Rack & Bin range</th><th className="w-[16%]">Progress</th><th>Window</th><th>Status</th><th /></tr></thead>
@@ -352,6 +360,7 @@ function AssignmentsTab({ s, open }: { s: any; open: boolean }) {
         )}
       </Card>
       {builder && <AssignmentBuilder open onClose={() => setBuilder(null)} sessionId={s.id} type={builder} />}
+      {split && <SplitAssignmentModal open onClose={() => setSplit(false)} sessionId={s.id} />}
       <EditAssignmentModal a={edit} onClose={() => setEdit(null)} />
       <ConfirmDialog open={!!cancel} onClose={() => setCancel(null)} title={`Cancel ${cancel?.code}?`} danger requireReason confirmLabel="Cancel assignment"
         description="Materials not yet submitted go back to the unassigned list (or back to pending recount). The Counter is notified."
@@ -391,86 +400,6 @@ function EditAssignmentModal({ a, onClose }: { a: any; onClose: () => void }) {
         <p className="text-xs text-zinc-500"><CalendarClock className="mr-1 inline size-3.5" />Every change is recorded in the audit trail.</p>
       </div>
     </Modal>
-  );
-}
-
-// ------------------------------------------------------------------ Review
-const REVIEW_FILTERS = [
-  ['COUNTED', 'Awaiting verification'], ['DISCREPANCY', 'Discrepancies'], ['PENDING_APPROVAL', 'Pending approval'], ['RECOUNT', 'Recount'], ['VERIFIED,ADJUSTED', 'Finalised'],
-] as const;
-
-export function Review({ s, open }: { s: any; open: boolean }) {
-  const { can } = useAuth();
-  const toast = useToast();
-  const refresh = useRefreshWorkflow();
-  const [status, setStatus] = useState<string>(s.stats.counted ? 'COUNTED' : 'DISCREPANCY');
-  const [history, setHistory] = useState<number | null>(null);
-  const [resolve, setResolve] = useState<any>(null);
-  const [recount, setRecount] = useState<any[] | null>(null);
-  const cfg = useQuery({ queryKey: ['config'], queryFn: () => api.get<any[]>('/config') });
-  const maxAttempts = Number(cfg.data?.find((c) => c.key === 'max_count_attempts')?.value ?? 3);
-  const { data, isLoading } = useQuery({ queryKey: ['session-items', s.id, 'review', status], queryFn: () => api.get<any>(`/sessions/${s.id}/items?status=${status}&pageSize=2000`) });
-  const rows: any[] = data?.rows ?? [];
-  const { sel, toggle, setMany, clear } = useRangeSelection(useMemo(() => rows.map((r) => r.id), [rows]));
-  useEffect(() => clear(), [status]); // eslint-disable-line react-hooks/exhaustive-deps
-  const selected = rows.filter((r) => sel.has(r.id));
-  const verify = useMutation({
-    mutationFn: () => api.post('/review/verify', { sessionItemIds: selected.map((r) => r.id) }),
-    onSuccess: (r: any) => { toast.ok(`${r.verified} count(s) verified`); clear(); refresh(); },
-    onError: (e) => toast.err(e),
-  });
-  const counts: Record<string, number> = { COUNTED: s.stats.counted, DISCREPANCY: s.stats.discrepancy, PENDING_APPROVAL: s.stats.pendingApproval, RECOUNT: s.stats.recount, 'VERIFIED,ADJUSTED': s.stats.verified + s.stats.adjusted };
-  const canAct = open && (status === 'COUNTED' || status === 'DISCREPANCY');
-
-  return (
-    <Card padded={false}>
-      <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
-        <Segmented value={status} onChange={setStatus} options={REVIEW_FILTERS.map(([k, l]) => ({ key: k as string, label: l, count: counts[k] }))} />
-        <div className="flex-1" />
-        {canAct && selected.length > 0 && <>
-          {can('recount.manage') && <Button variant="secondary" icon={<RotateCcw className="size-4" />} onClick={() => setRecount(selected)}>Recount {selected.length}</Button>}
-          {status === 'COUNTED' && can('count.review') && <Button variant="success" icon={<CheckCheck className="size-4" />} loading={verify.isPending} onClick={() => verify.mutate()}>Verify {selected.length}</Button>}
-        </>}
-      </div>
-      {status === 'COUNTED' && rows.length > 0 && open && <div className="border-b border-line bg-zinc-50/60 px-4 py-2 text-xs text-zinc-500">These counts match the book balance. Verify them in bulk, or request a recount for spot checks.</div>}
-      {isLoading ? <Loading /> : !rows.length ? <Empty icon={<CheckCheck className="size-5" />} title="Nothing here">No items in this state.</Empty> : (
-        <div className="max-h-[62vh] overflow-auto scroll-thin">
-          <table className="tbl">
-            <thead><tr>
-              {canAct && <th className="w-8"><input type="checkbox" className="size-4 accent-brand-600" checked={rows.every((r) => sel.has(r.id))} onChange={(e) => setMany(rows.map((r) => r.id), e.target.checked)} /></th>}
-              <th>Rack & Bin</th><th>Material</th><th className="num">Book</th><th className="num">1st</th><th className="num">2nd</th><th className="num">3rd</th><th className="num">Difference</th><th className="num">Value</th><th>Counter</th><th>Status</th><th />
-            </tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className={clsx(sel.has(r.id) && 'selected')}>
-                  {canAct && <td><input type="checkbox" className="size-4 accent-brand-600" checked={sel.has(r.id)} onClick={(e) => toggle(r.id, e.shiftKey)} readOnly /></td>}
-                  <td className="mono font-medium">{r.rackBin}</td>
-                  <td className="max-w-[260px]"><button onClick={() => setHistory(r.id)} className="block truncate text-left font-medium hover:text-brand-700">{r.description}</button><div className="mono text-zinc-500">{r.matCode}</div>
-                    {r.lastRemarks && <div className="mt-0.5 truncate text-xs text-amber-700">“{r.lastRemarks}”</div>}</td>
-                  <td className="num">{fmtNum(r.bookQty)}</td>
-                  <td className="num">{fmtNum(r.count1)}</td>
-                  <td className="num">{fmtNum(r.count2)}</td>
-                  <td className="num">{fmtNum(r.count3)}</td>
-                  <td className={clsx('num font-medium', r.difference ? (r.difference < 0 ? 'text-red-700' : 'text-amber-700') : 'text-emerald-700')}>{r.difference !== null && r.discrepancyStatus !== 'RESOLVED' ? fmtSigned(r.difference) : '0'}</td>
-                  <td className="num text-[13px]">{r.valueDifference !== null && r.discrepancyStatus !== 'RESOLVED' ? fmtMoney(r.valueDifference, true) : '—'}</td>
-                  <td className="mono text-xs text-zinc-500">{r.lastCounter}</td>
-                  <td><StatusPill status={r.status} /><div className="mt-0.5 text-[11px] text-zinc-400">attempt {r.attempts}/{maxAttempts}</div></td>
-                  <td className="text-right">
-                    {open && r.status === 'DISCREPANCY' && can('discrepancy.resolve') && (
-                      <Button size="sm" variant="secondary" icon={<Scale className="size-3.5" />}
-                        onClick={() => setResolve({ id: r.discrepancyId, matCode: r.matCode, description: r.description, bookQty: r.bookQty, countedQty: r.finalQty, difference: r.difference, unitPrice: r.unitPrice, attempts: r.attempts })}>Resolve</Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <ItemHistoryModal itemId={history} onClose={() => setHistory(null)} />
-      <ResolveModal disc={resolve} onClose={() => setResolve(null)} />
-      <RecountModal items={recount} onClose={() => { setRecount(null); clear(); }} maxAttempts={maxAttempts} />
-    </Card>
   );
 }
 
@@ -547,7 +476,7 @@ function EditSessionModal({ s, onClose }: { s: any; onClose: () => void }) {
         <Field label="Session name"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Instructions for the team"><Textarea rows={1} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
-      <ScheduleAndAccountant value={schedule} onChange={setSchedule} />
+      <ScheduleAndAccountant value={schedule} onChange={setSchedule} locationId={s.locationId} />
     </Modal>
   );
 }

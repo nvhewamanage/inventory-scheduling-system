@@ -60,7 +60,7 @@ r.get('/sessions', requirePerm('session.view'), async (req, res) => {
     `SELECT s.session_id AS id, s.session_code AS code, s.session_name AS name, s.status, s.location_id AS locationId,
             l.location_code AS locationCode, l.location_name AS locationName, s.created_at AS createdAt, s.started_at AS startedAt,
             s.closed_at AS closedAt, u.full_name AS createdBy,
-            s.scheduled_start_at AS scheduledStartAt, s.planned_end_at AS plannedEndAt,
+            s.scheduled_start_at AS scheduledStartAt, s.planned_end_at AS plannedEndAt, s.accountant_id AS accountantId,
             (SELECT full_name FROM users au WHERE au.user_id = s.accountant_id) AS accountantName,
             (SELECT GROUP_CONCAT(st.sloc_code ORDER BY st.sloc_code) FROM session_stores ss JOIN stores st ON st.store_id = ss.store_id WHERE ss.session_id = s.session_id) AS stores,
             (SELECT COUNT(*) FROM count_assignments a WHERE a.session_id = s.session_id AND a.status IN ('ACTIVE','SCHEDULED','OVERDUE')) AS liveAssignments,
@@ -84,7 +84,10 @@ const scheduleFields = {
 
 r.post('/sessions', requirePerm('session.manage'), async (req, res) => {
   const b = parse(
-    z.object({ name: z.string().trim().min(3).max(150), locationId: z.number().int(), storeIds: ids, notes: z.string().max(2000).optional(), ...scheduleFields }),
+    z.object({
+      name: z.string().trim().min(3).max(150), locationId: z.number().int(), storeIds: ids, notes: z.string().max(2000).optional(),
+      includeAllMaterials: z.boolean().optional(), ...scheduleFields,
+    }),
     req.body,
   );
   res.status(201).json(await wf.createSession(req.user!, b));
@@ -97,11 +100,21 @@ r.post('/sessions', requirePerm('session.manage'), async (req, res) => {
 r.get('/accountants/availability', requirePerm('session.manage'), async (req, res) => {
   const from = str(req.query.from) ? new Date(String(req.query.from)) : new Date();
   const to = str(req.query.to) ? new Date(String(req.query.to)) : new Date(from.getTime() + 24 * 3600_000);
+  const locationId = Number(req.query.locationId) || null;
   const accountants = await q<any>(
     `SELECT u.user_id AS id, u.full_name AS fullName, u.username, u.designation,
-            (SELECT COUNT(*) FROM stock_count_sessions s WHERE s.accountant_id = u.user_id AND s.status IN ('DRAFT','ACTIVE','REVIEW')) AS openSessions
+            (SELECT COUNT(*) FROM stock_count_sessions s WHERE s.accountant_id = u.user_id AND s.status IN ('DRAFT','ACTIVE','REVIEW')) AS openSessions,
+            (SELECT GROUP_CONCAT(ul.location_id) FROM user_locations ul WHERE ul.user_id = u.user_id) AS branchIds
        FROM users u JOIN roles r ON r.role_id = u.role_id
       WHERE r.role_code = 'ACCOUNTANT' AND u.status = 'ACTIVE' ORDER BY u.full_name`,
+  );
+  // every open or planned count per accountant, so the planner can see when each one is busy
+  const planned = await q<any>(
+    `SELECT s.accountant_id AS accountantId, s.session_code AS code, s.session_name AS name, l.location_code AS locationCode,
+            s.scheduled_start_at AS startAt, s.planned_end_at AS endAt, s.status
+       FROM stock_count_sessions s JOIN locations l ON l.location_id = s.location_id
+      WHERE s.accountant_id IS NOT NULL AND s.status IN ('DRAFT','ACTIVE','REVIEW')
+      ORDER BY COALESCE(s.scheduled_start_at, s.created_at)`,
   );
   const busy = await q<any>(
     `SELECT s.accountant_id AS accountantId, s.session_id AS id, s.session_code AS code, s.session_name AS name,
@@ -114,7 +127,13 @@ r.get('/accountants/availability', requirePerm('session.manage'), async (req, re
   );
   res.json(accountants.map((a) => {
     const conflicts = busy.filter((b) => b.accountantId === a.id);
-    return { ...a, openSessions: Number(a.openSessions), available: conflicts.length === 0, conflicts };
+    const branchIds: number[] = a.branchIds ? String(a.branchIds).split(',').map(Number) : [];
+    return {
+      ...a, branchIds, openSessions: Number(a.openSessions), available: conflicts.length === 0, conflicts,
+      // works for this branch (linked to it); only these may be chosen for a count there
+      forBranch: locationId ? branchIds.includes(locationId) : null,
+      planned: planned.filter((p) => p.accountantId === a.id).slice(0, 5),
+    };
   }));
 });
 
@@ -325,6 +344,15 @@ r.post('/sessions/:id/assignments', requirePerm('assignment.manage'), async (req
   const b = parse(assignmentSchema, req.body);
   if (b.type === 'RECOUNT' && !req.user!.permissions.has('recount.manage')) throw badRequest('You may not assign recounts');
   res.status(201).json(await wf.createAssignment(req.user!, Number(req.params.id), b));
+});
+
+/** Divide every unassigned material evenly among the chosen Counters (one assignment each). */
+r.post('/sessions/:id/assignments/split', requirePerm('assignment.manage'), async (req, res) => {
+  const b = parse(
+    z.object({ counterIds: z.array(z.number().int().positive()).min(1).max(100), startAt: z.coerce.date(), deadlineAt: z.coerce.date() }),
+    req.body,
+  );
+  res.status(201).json(await wf.splitAssignments(req.user!, Number(req.params.id), b));
 });
 
 r.get('/assignments', requirePerm('session.view'), async (req, res) => {

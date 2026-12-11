@@ -1,4 +1,40 @@
-node_modules
-dist
+# Packages (npm install brings them back)
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+
+# Settings and secrets. backend/.env holds the database password.
+# .env.example is the template and stays in the repo.
 .env
+.env.*
+!.env.example
+*.local
+
+# Logs
+logs/
 *.log
+npm-debug.log*
+
+# Database dumps and backups made on someone's own computer
+*.dump
+*backup*.sql
+
+# VS Code / Antigravity: share the project settings that make the
+# README open formatted and stop the CSS warnings; keep the rest private.
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# JetBrains (WebStorm, IntelliJ): personal workspace files
+.idea/workspace.xml
+.idea/shelf/
+.idea/httpRequests/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,32 +1,21 @@
-# React + TypeScript + Vite
+# CPSTL IMS: web app
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The React app for the CPSTL Inventory Management System. It talks to the API in `../backend`.
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev      # http://localhost:5173, forwards /api to http://localhost:4000
+npm run build    # production files in dist/
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+If the API runs on another port, start the app with `API_URL=http://localhost:<port> npm run dev`.
+
+Setup for the whole project, including the database, is in the [main README](../README.md). How the system works is in [project.md](../project.md).
+
+Where things are:
+
+- `src/pages/`: one file per screen. `dashboards/` has a dashboard per role and `counter/` is the Counter's phone app.
+- `src/components/`: shared pieces such as `ui.tsx` (buttons, tables, windows), the layout and the workflow windows.
+- `src/lib/`: the API client, login state and formatting helpers.
+
+Global styles go in `src/index.css`. Each component keeps its own styles in a `.css` file beside it, and inline styles are only for values that change at runtime.

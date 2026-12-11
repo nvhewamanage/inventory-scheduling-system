@@ -1,0 +1,100 @@
+@reference "../index.css";
+
+/* Workflow modals: assign, divide among Counters, item history, resolve, recount. */
+@layer components {
+  /* Shared bits */
+  .wf-heading { @apply mb-2 text-sm font-semibold text-zinc-900; }
+  .wf-meta { @apply text-xs text-zinc-500; }
+  .wf-muted { @apply text-zinc-500; }
+  .wf-gap { @apply mt-3; }
+  .wf-field-gap { @apply mt-4; }
+  .wf-side { @apply space-y-4; }
+  .wf-info { @apply rounded-lg bg-zinc-50 px-3 py-2 text-xs text-zinc-600; }
+  .wf-table-frame { @apply overflow-hidden rounded-xl border border-line; }
+
+  /* Start now / schedule choice */
+  .start-mode { @apply grid grid-cols-2 gap-2; }
+  .start-mode-btn { @apply flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-2 text-[13px] font-medium text-zinc-600 hover:bg-zinc-50; }
+  .start-mode-btn.is-active { @apply border-brand-500 bg-brand-50 text-brand-700 hover:bg-brand-50; }
+
+  /* Manual assignment builder */
+  .builder { @apply grid gap-5 lg:grid-cols-[1fr_320px]; }
+  .builder-main { @apply min-w-0; }
+  .rack-chips { @apply mb-2 flex flex-wrap items-center gap-1.5; }
+  .rack-chip { @apply rounded-md bg-white px-2 py-1 text-xs font-medium text-zinc-600 ring-1 ring-zinc-200 ring-inset hover:bg-zinc-50; }
+  .rack-chip.all-racks { @apply bg-zinc-100 ring-0 hover:bg-zinc-200; }
+  .rack-chip.is-some { @apply bg-brand-50 text-brand-700 ring-brand-300; }
+  .rack-chip.is-all { @apply bg-brand-600 text-white ring-brand-600; }
+  .rack-chip.is-filter { @apply bg-ink-900 text-white ring-ink-900; }
+  .rack-chip-count { @apply opacity-70; }
+  .builder-table { @apply max-h-[52vh] overflow-y-auto rounded-lg border border-line; }
+  .builder-table .rack-row { @apply cursor-pointer; }
+  .tbl tbody tr.rack-row td { @apply bg-zinc-50 py-1.5 text-xs font-semibold text-zinc-600; }
+  .rack-row-label { @apply inline-flex items-center gap-2; }
+  .rack-check { @apply size-4 text-zinc-400; }
+  .rack-check.is-on { @apply text-brand-600; }
+  .builder-table .pick-row { @apply cursor-pointer select-none; }
+  .row-check { @apply size-4 accent-brand-600; }
+  .cell-desc { @apply max-w-[280px] truncate; }
+
+  /* Divide among Counters */
+  .split { @apply grid gap-6 lg:grid-cols-[1fr_340px]; }
+  .split-main { @apply min-w-0 space-y-5; }
+  .split-head { @apply mb-2 flex items-baseline justify-between gap-3; }
+  .split-head .wf-heading { @apply mb-0; }
+  .split-select-all { @apply text-[13px] font-medium text-brand-600 hover:underline; }
+  .split-counters { @apply grid gap-2 sm:grid-cols-2; }
+  .counter-option { @apply flex items-start gap-3 rounded-xl border border-line bg-white p-3 text-left transition hover:border-zinc-300; }
+  .counter-option.is-on { @apply border-brand-500 ring-1 ring-brand-500; }
+  .counter-option-check { @apply mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border border-zinc-300; }
+  .counter-option.is-on .counter-option-check { @apply border-brand-600 bg-brand-600 text-white; }
+  .counter-option-text { @apply min-w-0; }
+  .counter-option-name { @apply block truncate text-sm font-medium; }
+  .counter-option-meta { @apply block text-[12px] text-zinc-500; }
+  .split-part { @apply font-medium; }
+  .split-count { @apply font-semibold; }
+  .split-range { @apply text-xs; }
+  .split-total { @apply p-3.5; }
+  .split-total-caption { @apply text-[12px] text-zinc-500; }
+  .split-total-value { @apply text-2xl font-semibold tabular-nums; }
+
+  /* Item history */
+  .history { @apply space-y-5; }
+  .history-facts { @apply grid grid-cols-2 gap-3 sm:grid-cols-4; }
+  .history-fact { @apply rounded-lg bg-zinc-50 px-3 py-2; }
+  .history-fact-value { @apply mt-0.5 font-semibold; }
+  .history-empty { @apply text-sm text-zinc-500; }
+  .timeline { @apply relative space-y-3 border-l-2 border-zinc-200 pl-5; }
+  .timeline-item { @apply relative; }
+  .timeline-dot { @apply absolute top-1 -left-[27px] grid size-3 place-items-center rounded-full bg-white ring-2 ring-brand-500; }
+  .timeline-line { @apply flex flex-wrap items-baseline gap-x-3 text-sm; }
+  .short-ok { @apply text-emerald-700; }
+  .short-bad { @apply text-red-700; }
+  .timeline-remark { @apply mt-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900; }
+  .history-row { @apply flex items-center justify-between border-b border-zinc-100 py-1.5 text-[13px]; }
+  .history-row-by { @apply text-zinc-400; }
+  .history-box { @apply rounded-lg border border-line p-3 text-[13px]; }
+  .history-box-head { @apply mb-1 flex items-center justify-between; }
+  .history-box-note { @apply mt-1 text-zinc-600; }
+  .history-approval { @apply border-b border-zinc-100 py-2 text-[13px]; }
+  .history-approval-head { @apply flex items-center justify-between; }
+
+  /* Resolve discrepancy */
+  .resolve-compare { @apply mb-4 grid grid-cols-3 gap-2 text-center text-sm; }
+  .resolve-cell { @apply rounded-lg bg-zinc-50 py-2; }
+  .resolve-cell.is-diff { @apply bg-red-50 text-red-800; }
+  .resolve-cell.is-diff .wf-meta { @apply text-current; }
+  .resolve-options { @apply space-y-2; }
+  .resolve-option { @apply flex cursor-pointer gap-3 rounded-lg border border-zinc-200 p-3 hover:bg-zinc-50; }
+  .resolve-option.is-active { @apply border-brand-500 bg-brand-50/50; }
+  .resolve-option.is-disabled { @apply cursor-not-allowed opacity-60 hover:bg-transparent; }
+  .resolve-suggested { @apply ml-2 rounded-md bg-emerald-50 px-1.5 py-0.5 align-[1px] text-[11px] font-semibold text-emerald-700; }
+  .resolve-radio { @apply mt-1 accent-brand-600; }
+  .resolve-option-title { @apply block text-sm font-medium; }
+
+  /* Request recount */
+  .recount-lead { @apply text-sm text-zinc-600; }
+  .recount-items { @apply mt-3 max-h-40 overflow-y-auto rounded-lg border border-line text-[13px]; }
+  .recount-item { @apply flex justify-between border-b border-zinc-100 px-3 py-1.5; }
+  .recount-item-desc { @apply truncate pl-3; }
+}
