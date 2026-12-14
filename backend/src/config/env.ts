@@ -43,7 +43,11 @@ export const env = {
     user: required('DB_USER', 'root'),
     password: process.env.DB_PASSWORD ?? '',
     database: required('DB_NAME', 'cpstl_ims'),
+<<<<<<< Updated upstream
     ...dbSecurity(dbHost),
+=======
+    allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true',
+>>>>>>> Stashed changes
   },
   jwtSecret: required('JWT_SECRET'),
   jwtExpiresHours: Number(process.env.JWT_EXPIRES_HOURS ?? 10),
