@@ -19,7 +19,7 @@ export default function Counters() {
   const [issue, setIssue] = useState(params.get('new') === '1');
   return (
     <>
-      <PageHeader eyebrow="People & access" title="Counter logins"
+      <PageHeader eyebrow="Administration" title="Temporary Counters"
         actions={can('counter.issue') && <Button icon={<UserPlus className="size-4" />} onClick={() => setIssue(true)}>Issue Counter login</Button>} />
       <Tabs value={tab} onChange={(t) => setParams({ tab: t })} tabs={[{ key: 'counters', label: 'Counters' }, { key: 'resets', label: 'Password resets', count: pending }]} />
       {tab === 'counters' ? <CounterList /> : <Resets rows={resets.data} loading={resets.isLoading} />}

@@ -20,8 +20,7 @@ export default function Assignments() {
   const pending = recounts.data?.filter((r) => r.status === 'PENDING').length ?? 0;
   return (
     <>
-      <PageHeader eyebrow={isAccountant ? 'My work' : 'Operations'} title={isAccountant ? 'Counters at work' : 'Assignments & recounts'}
-        description={isAccountant ? 'Who is counting which part of the list, how far they are, and their deadlines. Recounts waiting for a Counter are on the second tab.' : undefined} />
+      <PageHeader eyebrow="Operations" title="Assignments & recounts"  />
       <Tabs<Tab> value={tab} onChange={(t) => setParams({ tab: t })} tabs={[
         { key: 'assignments', label: 'Assignments' },
         { key: 'recounts', label: 'Recounts', count: pending },
