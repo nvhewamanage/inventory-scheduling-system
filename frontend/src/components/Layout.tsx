@@ -189,6 +189,55 @@ const NAV: NavSection[] = [
   },
 ];
 
+/** The menu for a role. The sidebar, the drawer and the phone bar all read it from here. */
+function menuFor(roleCode: string): NavSection[] {
+  return ({ HEAD: ADMIN_NAV, FINANCE_MANAGER: FINANCE_NAV, ACCOUNTANT: ACCOUNTANT_NAV } as Record<string, NavSection[]>)[roleCode] ?? NAV;
+}
+
+/** Short names for the phone bar, where there's room for one word under each icon. */
+const SHORT: Record<string, string> = {
+  '/': 'Home', '/sessions': 'Counts', '/assignments': 'Assigned', '/review': 'Check', '/discrepancies': 'Differences',
+  '/approvals': 'Approvals', '/inventory': 'Materials', '/documents': 'Documents', '/users': 'Staff', '/roles': 'Roles',
+  '/counters': 'Counters', '/security': 'Security', '/locations': 'Branches', '/reports': 'Reports', '/audit': 'Activity',
+  '/notifications': 'Alerts',
+};
+
+/**
+ * Phone only: a floating bar with the first four pages of the user's menu and a "More"
+ * button that opens the full menu. Tablets and desktops keep the sidebar.
+ */
+function MobileNav({ k, onMore }: { k: any; onMore: () => void }) {
+  const { user, can } = useAuth();
+  const loc = useLocation();
+  const unread = useQuery({ queryKey: ['notifications'], queryFn: () => api.get<{ rows: any[]; unread: number }>('/notifications'), refetchInterval: 30_000 }).data?.unread ?? 0;
+  const sections = menuFor(user!.role.code);
+  const allowed = (s: NavSection) => s.items.filter((i) => can(...i.perms));
+  const main = sections.filter((s) => !s.collapsible).flatMap(allowed).slice(0, 4);
+  const rest = sections.flatMap(allowed).filter((i) => !main.includes(i));
+  const restBadge = rest.reduce((s, i) => s + (i.badge?.(k, unread) ?? 0), 0);
+  const onMain = main.some((i) => (i.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(i.to)));
+  const count = (n: number) => (n > 99 ? '99+' : n);
+  return (
+    <nav className="mobile-nav" aria-label="Main menu">
+      {main.map((i) => {
+        const n = i.badge?.(k, unread) ?? 0;
+        return (
+          <NavLink key={i.to} to={i.to} end={i.to === '/'} className="mobile-nav-link" aria-label={i.label}>
+            <span className="mobile-nav-icon">{i.icon}</span>
+            <span className="mobile-nav-label">{SHORT[i.to] ?? i.label}</span>
+            {n > 0 && <span className="mobile-nav-badge">{count(n)}</span>}
+          </NavLink>
+        );
+      })}
+      <button type="button" className={clsx('mobile-nav-link', !onMain && 'active')} onClick={onMore} aria-label="More pages and settings">
+        <span className="mobile-nav-icon"><Menu className={ic} /></span>
+        <span className="mobile-nav-label">More</span>
+        {restBadge > 0 && <span className="mobile-nav-badge">{count(restBadge)}</span>}
+      </button>
+    </nav>
+  );
+}
+
 export function AppShell() {
   const { can } = useAuth();
   const [open, setOpen] = useState(false);
@@ -223,6 +272,7 @@ export function AppShell() {
           </main>
         </div>
       </div>
+      <MobileNav k={k} onMore={() => setOpen(true)} />
     </div>
   );
 }
@@ -230,11 +280,12 @@ export function AppShell() {
 function Sidebar({ k, folded, onToggle, inDrawer }: { k: any; folded: boolean; onToggle: () => void; inDrawer?: boolean }) {
   const unread = useQuery({ queryKey: ['notifications'], queryFn: () => api.get<{ rows: any[]; unread: number }>('/notifications'), refetchInterval: 30_000 }).data?.unread ?? 0;
   const { user, can, logout } = useAuth();
+  const isAdmin = user!.role.code === 'HEAD';
   const nav = useNavigate();
   const loc = useLocation();
   const [menu, setMenu] = useState(false);
   const [pw, setPw] = useState(false);
-  const sections = ({ HEAD: ADMIN_NAV, FINANCE_MANAGER: FINANCE_NAV, ACCOUNTANT: ACCOUNTANT_NAV } as Record<string, NavSection[]>)[user!.role.code] ?? NAV;
+  const sections = menuFor(user!.role.code);
   const [moreOpen, setMoreOpen] = useState(() => localStorage.getItem('cpstl.nav.more') === '1');
   const toggleMore = (open: boolean) => { setMoreOpen(open); localStorage.setItem('cpstl.nav.more', open ? '1' : '0'); };
   return (
@@ -253,11 +304,12 @@ function Sidebar({ k, folded, onToggle, inDrawer }: { k: any; folded: boolean; o
           const items = sec.items.filter((i) => can(...i.perms));
           if (!items.length) return null;
           // folded to icons: every item shows, without section names
-          const collapsed = !folded && sec.collapsible && !moreOpen && !items.some((i) => loc.pathname.startsWith(i.to));
+          // the drawer (phones and tablets) always shows every section
+          const collapsed = !folded && !inDrawer && sec.collapsible && !moreOpen && !items.some((i) => loc.pathname.startsWith(i.to));
           const hidden = items.reduce((s, i) => s + (i.badge?.(k, unread) ?? 0), 0);
           return (
             <div key={si}>
-              {folded ? (si > 0 && <div className="nav-rule" />) : sec.collapsible ? (
+              {folded ? (si > 0 && <div className="nav-rule" />) : sec.collapsible && !inDrawer ? (
                 <button onClick={() => toggleMore(!moreOpen)} className="nav-section-label nav-section-toggle" aria-expanded={!collapsed}>
                   <ChevronRight className={clsx('nav-section-chevron', !collapsed && 'is-open')} />
                   {sec.section}
@@ -289,11 +341,14 @@ function Sidebar({ k, folded, onToggle, inDrawer }: { k: any; folded: boolean; o
         </div>
       </nav>
       <div className="sidebar-user">
-        <button onClick={() => setMenu((m) => !m)} className="user-card" title={folded ? `${user!.fullName} · ${user!.role.name}` : undefined}>
-          <span className="user-card-initials">{initials(user!.fullName)}</span>
+        <button onClick={() => setMenu((m) => !m)} className="user-card" title={folded ? (isAdmin ? 'System Administrator' : `${user!.fullName} · ${user!.role.name}`) : undefined}>
+          {isAdmin
+            ? <ProfileIcon className="user-card-icon" />
+            : <span className="user-card-initials">{initials(user!.fullName)}</span>}
           <div className="user-card-text">
-            <div className="user-card-name">{user!.fullName}</div>
-            <div className="user-card-role">{user!.role.name}</div>
+            {/* The System Administrator account is shared, so it shows no personal name. */}
+            <div className="user-card-name">{isAdmin ? 'System Administrator' : user!.fullName}</div>
+            {!isAdmin && <div className="user-card-role">{user!.role.name}</div>}
           </div>
           <MoreHorizontal className="user-card-more" />
         </button>
@@ -309,6 +364,17 @@ function Sidebar({ k, folded, onToggle, inDrawer }: { k: any; folded: boolean; o
       </div>
       <ChangePasswordModal open={pw} onClose={() => setPw(false)} />
     </div>
+  );
+}
+
+/** Plain profile picture: a person inside a ring. */
+export function ProfileIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      <circle cx="24" cy="24" r="21.5" fill="none" stroke="currentColor" strokeWidth="3" />
+      <circle cx="24" cy="17.5" r="7.5" fill="currentColor" />
+      <path d="M10.2 37.6C12.4 31 17.6 27.5 24 27.5s11.6 3.5 13.8 10.1A19 19 0 0 1 24 43a19 19 0 0 1-13.8-5.4z" fill="currentColor" />
+    </svg>
   );
 }
 
@@ -337,7 +403,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
     <header className="topbar">
       <button className="icon-btn topbar-menu" onClick={onMenu} aria-label="Open menu"><Menu className="size-4" /></button>
       <div className="topbar-greeting">
-        <div className="topbar-hello">Good {hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, {user!.fullName.split(' ')[0]}</div>
+        <div className="topbar-hello">Good {hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}{user!.role.code === 'HEAD' ? '' : `, ${user!.fullName.split(' ')[0]}`}</div>
         <div className="topbar-role">{user!.role.name}{user!.role.code === 'ACCOUNTANT' && user!.branchIds.length
           ? ` · ${user!.branchIds.length} ${user!.branchIds.length === 1 ? 'branch' : 'branches'}`
           : user!.locationIds === null ? ' · All locations' : ''}</div>

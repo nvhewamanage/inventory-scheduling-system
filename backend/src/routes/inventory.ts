@@ -7,6 +7,7 @@ import { audit } from '../utils/audit';
 import { getConfig } from '../utils/config';
 import { badRequest, conflict, notFound, paging, parse, str } from '../utils/http';
 import { MATERIAL_PDF_COLUMNS, materialPdfRows, materialSheetXlsx, parseMaterialWorkbook, SheetRow, tablePdf } from '../utils/sheets';
+import { cleanRackBin, isNoCode } from '../utils/walkOrder';
 
 const r = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
@@ -108,7 +109,7 @@ const recordSchema = z.object({
   matCode: z.string().trim().min(1).max(40),
   description: z.string().trim().min(1).max(255),
   unit: z.string().trim().min(1).max(12),
-  rackBin: z.string().trim().max(40).default(''),
+  rackBin: z.string().trim().max(40).default('').transform(cleanRackBin), // '-' and 'N/A' mean none
   serNo: z.number().int().nullable().optional(),
   bookBalance: z.number().min(0),
   unitPrice: z.number().min(0),
@@ -277,6 +278,8 @@ r.post('/stock-records/import', requirePerm('material.import'), upload.single('f
     }
     const result = {
       sheet, totalRows: rows.length, validRows: valid.length, newMaterials, created, updated, unchanged,
+      // shown as information only: these rows are accepted
+      noMaterialNumber: valid.filter((v) => isNoCode(v.matCode)).length, noRackBin: valid.filter((v) => !v.rackBin).length,
       lockedSkipped: locked, errors: errors.slice(0, 200), errorCount: errors.length,
       unknownStores: [...unknown.entries()].map(([k, n]) => ({ store: k, rows: n })),
       sample: valid.slice(0, 15),
@@ -388,7 +391,9 @@ r.get('/documents/:id/download', requirePerm('document.generate'), async (req, r
     serNo: x.serNo, matCode: x.matCode, description: x.description, unit: x.unit, plant: x.plant, sloc: x.sloc,
     rackBin: x.rackBin, bookBalance: Number(x.bookBalance), unitPrice: Number(x.unitPrice),
   }));
-  await sendMaterialFile(res, d.output_format.toLowerCase(), d.file_name.replace(/\.\w+$/, ''), d.title, sheetRows,
+  // Any document can be downloaded in either format; without ?format= it comes in the one it was made in.
+  const format = req.query.format === 'xlsx' || req.query.format === 'pdf' ? req.query.format : d.output_format.toLowerCase();
+  await sendMaterialFile(res, format, d.file_name.replace(/\.\w+$/, ''), d.title, sheetRows,
     `${sheetRows.length} selected items · requested ${new Date(d.requested_at).toLocaleString()}`);
 });
 

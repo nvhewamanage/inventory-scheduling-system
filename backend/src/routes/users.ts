@@ -44,7 +44,7 @@ r.get('/users', requirePerm('user.manage'), async (req, res) => {
 
 const userSchema = z.object({
   username: z.string().trim().min(3).max(50).regex(/^[a-zA-Z0-9._-]+$/, 'Letters, numbers, dot, dash, underscore only'),
-  fullName: z.string().trim().min(2).max(120),
+  fullName: z.string().trim().max(120).default(''),
   roleCode: z.string(),
   designation: z.string().trim().max(120).optional().nullable(),
   phone: z.string().trim().max(30).optional().nullable(),
@@ -52,6 +52,14 @@ const userSchema = z.object({
   locationIds: z.array(z.number().int()).default([]),
   status: z.enum(['ACTIVE', 'DISABLED']).default('ACTIVE'),
 });
+
+/** The System Administrator account carries no personal name; everyone else needs one. */
+const ADMIN_NAME = 'System Administrator';
+function displayName(b: { roleCode: string; fullName: string }) {
+  if (b.roleCode === 'HEAD') return ADMIN_NAME;
+  if (b.fullName.length < 2) throw badRequest('Enter the full name (at least 2 characters)');
+  return b.fullName;
+}
 
 async function roleId(code: string) {
   const role = await one<any>('SELECT role_id FROM roles WHERE role_code = ?', [code]);
@@ -66,13 +74,14 @@ export const passwordRule = z.string().min(8, 'Password must be at least 8 chara
 r.post('/users', requirePerm('user.manage'), async (req, res) => {
   const b = parse(userSchema.extend({ password: passwordRule.optional(), mustChangePassword: z.boolean().default(true) }), req.body);
   const rid = await roleId(b.roleCode);
+  const fullName = displayName(b);
   const usedDefault = !b.password;
   const password = b.password ?? (await defaultPassword());
   const id = await tx(async (conn) => {
     const x = await exec(
       `INSERT INTO users (role_id, username, full_name, designation, phone, email, password_hash, must_change_pw, status, created_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [rid, b.username, b.fullName, b.designation ?? null, b.phone ?? null, b.email || null, await bcrypt.hash(password, 10), usedDefault || b.mustChangePassword ? 1 : 0, b.status, req.user!.id],
+      [rid, b.username, fullName, b.designation ?? null, b.phone ?? null, b.email || null, await bcrypt.hash(password, 10), usedDefault || b.mustChangePassword ? 1 : 0, b.status, req.user!.id],
       conn,
     );
     if (b.locationIds.length) await conn.query('INSERT INTO user_locations (user_id, location_id) VALUES ?', [b.locationIds.map((l) => [x.insertId, l])]);
@@ -90,10 +99,11 @@ r.put('/users/:id', requirePerm('user.manage'), async (req, res) => {
   if (before.role_code === 'COUNTER') throw badRequest('Manage Counters from the Counters page');
   if (id === req.user!.id && (b.status !== 'ACTIVE' || b.roleCode !== before.role_code)) throw forbidden('You cannot disable or change the role of your own account');
   const rid = await roleId(b.roleCode);
+  const fullName = displayName(b);
   await tx(async (conn) => {
     await exec(
       'UPDATE users SET role_id = ?, username = ?, full_name = ?, designation = ?, phone = ?, email = ?, status = ? WHERE user_id = ?',
-      [rid, b.username, b.fullName, b.designation ?? null, b.phone ?? null, b.email || null, b.status, id],
+      [rid, b.username, fullName, b.designation ?? null, b.phone ?? null, b.email || null, b.status, id],
       conn,
     );
     await exec('DELETE FROM user_locations WHERE user_id = ?', [id], conn);

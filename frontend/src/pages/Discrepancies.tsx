@@ -7,7 +7,7 @@ import { Button, Card, Empty, Loading, PageHeader, SearchInput, Segmented, Selec
 import { ItemHistoryModal, ResolveModal } from '../components/workflow';
 import { api, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fmtDate, fmtMoney, fmtNum } from '../lib/format';
+import { fmtDate, fmtMoney, fmtNum, matNo } from '../lib/format';
 import './Discrepancies.css';
 
 type Tab = 'issues' | 'adjustments';
@@ -113,7 +113,7 @@ function DiscrepancyList({ initial }: { initial: string | null }) {
                     <tr key={r.id}>
                       <td className="disc-material">
                         <button onClick={() => setHistory(r.sessionItemId)} className="disc-name" title="See every count of this material">{r.description}</button>
-                        <div className="disc-sub"><span className="mono">{r.matCode}</span> · <Link to={`/sessions/${r.sessionId}?tab=review`} className="mono disc-link">{r.sessionCode}</Link></div>
+                        <div className="disc-sub"><span className="mono">{matNo(r.matCode)}</span> · <Link to={`/sessions/${r.sessionId}?tab=review`} className="mono disc-link">{r.sessionCode}</Link></div>
                       </td>
                       <td className="mono disc-where">{r.locationCode}/{r.sloc}{r.rackBin ? ` · ${r.rackBin}` : ''}</td>
                       <td className="num">{fmtNum(r.bookQty)}</td>
@@ -170,7 +170,7 @@ function AdjustmentHistory() {
                   <tr key={a.id}>
                     <td className="disc-material">
                       <div className="disc-name is-plain">{a.description}</div>
-                      <div className="disc-sub"><span className="mono">{a.matCode}</span> · {a.sessionCode}</div>
+                      <div className="disc-sub"><span className="mono">{matNo(a.matCode)}</span> · {a.sessionCode}</div>
                     </td>
                     <td className="mono disc-where">{a.locationCode}/{a.sloc}</td>
                     <td className="num">{fmtNum(a.previousQty)} → <b>{fmtNum(a.proposedQty)}</b></td>

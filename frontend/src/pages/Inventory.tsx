@@ -8,7 +8,7 @@ import { MaterialImport } from '../components/MaterialImport';
 import { ItemHistoryModal, useRangeSelection } from '../components/workflow';
 import { api, download, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fmtDate, fmtMoney, fmtNum } from '../lib/format';
+import { fmtDate, fmtMoney, fmtNum, matNo } from '../lib/format';
 import BranchMaterials from './BranchMaterials';
 import './Inventory.css';
 
@@ -147,7 +147,7 @@ function MaterialList() {
                     className={clsx(sel.has(r.id) && 'selected', r.status === 'INACTIVE' && 'is-inactive', !selecting && (r.lastSessionItemId || can('material.manage')) && 'is-clickable')}>
                     {selecting && <td><input type="checkbox" className="sheet-check" checked={sel.has(r.id)} onClick={(e) => { e.stopPropagation(); toggle(r.id, e.shiftKey); }} readOnly /></td>}
                     <td className="col-ser">{r.serNo}</td>
-                    <td className="mono">{r.matCode}</td>
+                    <td className="mono">{matNo(r.matCode)}</td>
                     <td className="col-desc" title={r.description}>{r.description}{r.status === 'INACTIVE' && <Badge className="inactive-tag">inactive</Badge>}</td>
                     <td>{r.unit}</td>
                     <td className="mono">{r.plant}</td>
@@ -224,7 +224,7 @@ function RecordModal({ rec, onClose }: { rec: any; onClose: () => void }) {
   });
   if (!rec) return null;
   return (
-    <Modal open onClose={onClose} title={isNew ? 'Add stock record' : `Edit ${rec.matCode}`} description={isNew ? 'New records are appended to the end of the store order.' : `${rec.plant}/${rec.sloc}`}
+    <Modal open onClose={onClose} title={isNew ? 'Add stock record' : `Edit ${matNo(rec.matCode)}`} description={isNew ? 'New records are appended to the end of the store order.' : `${rec.plant}/${rec.sloc}`}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} onClick={() => m.mutate()}>Save</Button></>}>
       {rec.activeSessionCode && <div className="record-lock"><Notice tone="warning">In open count {rec.activeSessionCode}: Book Balance and Rack & Bin are locked until it closes.</Notice></div>}
       <div className="record-form">
@@ -246,7 +246,7 @@ export function DocumentModal({ open, onClose, ids, filters, onDone }: { open: b
   const toast = useToast();
   const qc = useQueryClient();
   const [title, setTitle] = useState('Selected inventory items');
-  const [format, setFormat] = useState<'PDF' | 'XLSX'>('PDF');
+  const [format, setFormat] = useState<'PDF' | 'XLSX'>('XLSX');
   const m = useMutation({
     mutationFn: async () => {
       const r = await api.post<{ id: number; fileName: string }>('/documents', { title, format, stockRecordIds: ids, filters });

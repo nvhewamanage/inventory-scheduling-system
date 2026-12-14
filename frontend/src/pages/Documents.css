@@ -1,0 +1,6 @@
+@reference "../index.css";
+
+@layer components {
+  /* Excel and PDF buttons on each row of the document history */
+  .doc-downloads { @apply flex justify-end gap-2; }
+}

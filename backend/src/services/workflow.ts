@@ -8,6 +8,7 @@ import { AuthUser, assertLocation } from '../middleware/auth';
 import { audit, notify, usersWithPermission } from '../utils/audit';
 import { getConfig, isMatch } from '../utils/config';
 import { badRequest, conflict, forbidden, notFound } from '../utils/http';
+import { compareWalk } from '../utils/walkOrder';
 
 type Actor = AuthUser;
 const OPEN_SESSION = ['DRAFT', 'ACTIVE', 'REVIEW'];
@@ -41,6 +42,37 @@ export async function refreshSessionStatus(conn: PoolConnection, sessionId: numb
   else if (st.total > 0 && st.live === 0 && st.uncounted === 0) next = 'REVIEW';
   else next = 'ACTIVE';
   if (next !== s.status) await exec('UPDATE stock_count_sessions SET status = ? WHERE session_id = ?', [next, sessionId], conn);
+}
+
+/**
+ * Number a stock count's materials in walking order: store by store, then Rack & Bin, then
+ * material number, with unlocated ones last (see utils/walkOrder). Lists, count sheets, the
+ * Counter app and "Divide evenly" all follow this number.
+ */
+export async function resequence(conn: PoolConnection, sessionId: number) {
+  const rows = await q<any>(
+    `SELECT si.session_item_id AS id, st.sloc_code AS sloc, sr.rack_bin AS rackBin, m.mat_code AS matCode, sr.sort_order AS sheetOrder
+       FROM session_items si JOIN stock_records sr ON sr.stock_record_id = si.stock_record_id
+       JOIN stores st ON st.store_id = sr.store_id JOIN materials m ON m.material_id = sr.material_id
+      WHERE si.session_id = ?`,
+    [sessionId],
+    conn,
+  );
+  rows.sort((a, b) => (a.sloc < b.sloc ? -1 : a.sloc > b.sloc ? 1 : 0) || compareWalk(a, b) || a.id - b.id);
+  for (let i = 0; i < rows.length; i += 500) {
+    const chunk = rows.slice(i, i + 500);
+    await exec(
+      `UPDATE session_items SET seq_no = CASE session_item_id ${chunk.map(() => 'WHEN ? THEN ?').join(' ')} END
+        WHERE session_item_id IN (${inList(chunk)})`,
+      [...chunk.flatMap((r, j) => [r.id, i + j + 1]), ...chunk.map((r) => r.id)],
+      conn,
+    );
+  }
+}
+
+export async function resequenceOpenSessions() {
+  const open = await q<any>(`SELECT session_id FROM stock_count_sessions WHERE status IN ('DRAFT','ACTIVE','REVIEW')`);
+  for (const s of open) await tx((conn) => resequence(conn, s.session_id));
 }
 
 // ------------------------------------------------------------------ sessions
@@ -100,7 +132,7 @@ export async function createSession(user: Actor, input: SessionInput) {
     await exec('UPDATE stock_count_sessions SET session_code = ? WHERE session_id = ?', [code, r.insertId], conn);
     await conn.query('INSERT INTO session_stores (session_id, store_id) VALUES ?', [input.storeIds.map((s) => [r.insertId, s])]);
 
-    // Whole store lists: every active record of the selected stores, in source Rack & Bin order.
+    // Whole store lists: every active record of the selected stores, then numbered in walking order.
     let added = 0;
     let skipped = 0;
     if (input.includeAllMaterials) {
@@ -126,6 +158,7 @@ export async function createSession(user: Actor, input: SessionInput) {
           ? 'Every material in the selected store(s) is already in another open stock count. Close that count first or choose other stores.'
           : 'The selected store(s) have no active materials to count.');
       }
+      await resequence(conn, r.insertId);
       await refreshSessionStatus(conn, r.insertId);
     }
 
@@ -199,6 +232,9 @@ export async function addSessionItems(user: Actor, sessionId: number, stockRecor
     const conflicts = recs
       .filter((r) => r.other_item && r.other_session_id !== sessionId)
       .map((r) => ({ stockRecordId: r.stock_record_id, matCode: r.mat_code, rackBin: r.rack_bin, session: r.other_session }));
+    // Inactive records aren't counted (planning a count skips them too).
+    const inactive = recs.filter((r) => r.status !== 'ACTIVE');
+    if (inactive.length) throw badRequest(`${inactive.map((r) => r.mat_code).join(', ')} ${inactive.length === 1 ? 'is' : 'are'} inactive and can't be counted`);
     const fresh = recs.filter((r) => !r.other_item);
     if (fresh.length) {
       await conn.query(
@@ -206,6 +242,7 @@ export async function addSessionItems(user: Actor, sessionId: number, stockRecor
         [fresh.map((r) => [sessionId, r.stock_record_id, r.sort_order, r.book_balance, r.unit_price, r.stock_record_id])],
       );
       await audit(user, { action: 'SESSION_ITEMS_ADD', entityType: 'session', entityId: sessionId, summary: `Added ${fresh.length} materials to ${s.session_code}` }, conn);
+      await resequence(conn, sessionId);
     }
     await refreshSessionStatus(conn, sessionId);
     return { added: fresh.length, skippedAlreadyInSession: recs.length - fresh.length - conflicts.length, conflicts };
@@ -239,14 +276,25 @@ export async function closeSession(user: Actor, sessionId: number) {
       `SELECT
         (SELECT COUNT(*) FROM count_assignments WHERE session_id = ? AND status IN ('SCHEDULED','ACTIVE','OVERDUE')) AS live,
         (SELECT COUNT(*) FROM session_items WHERE session_id = ? AND item_status NOT IN ('VERIFIED','ADJUSTED')) AS open_items,
+        (SELECT COUNT(*) FROM session_items WHERE session_id = ? AND item_status = 'PENDING_APPROVAL') AS pending_approval,
         (SELECT COUNT(*) FROM session_items WHERE session_id = ?) AS total`,
-      [sessionId, sessionId, sessionId],
+      [sessionId, sessionId, sessionId, sessionId],
       conn,
     );
     if (st.live > 0) throw conflict(`${st.live} assignment(s) are still scheduled or in progress`);
+    // Even when open items are allowed, a book balance change waiting for approval must be decided first:
+    // approving it after the close would change the book balance of a closed count.
+    if (st.pending_approval > 0) throw conflict(`${st.pending_approval} stock adjustment(s) are waiting for approval. Decide them before closing.`);
     if (cfg.close_requires_all_resolved && st.open_items > 0) {
       throw conflict(`${st.open_items} item(s) are not yet verified or resolved. Resolve them before closing the session.`);
     }
+    // Recounts nobody has been given yet die with the session.
+    await exec(
+      `UPDATE recount_requests rr JOIN session_items si ON si.session_item_id = rr.session_item_id
+          SET rr.status = 'CANCELLED' WHERE si.session_id = ? AND rr.status = 'PENDING'`,
+      [sessionId],
+      conn,
+    );
     await exec(`UPDATE stock_count_sessions SET status = 'CLOSED', closed_at = NOW(), closed_by = ? WHERE session_id = ?`, [user.id, sessionId], conn);
     await exec('UPDATE session_items SET active_lock = NULL WHERE session_id = ?', [sessionId], conn);
     await audit(user, { action: 'SESSION_CLOSE', entityType: 'session', entityId: sessionId, summary: `Closed session ${s.session_code} (${st.total} items)` }, conn);
@@ -363,6 +411,7 @@ export async function splitAssignments(user: Actor, sessionId: number, input: { 
   return tx(async (conn) => {
     const s = await lockSession(conn, sessionId, user);
     assertOpen(s);
+    await resequence(conn, sessionId); // counts planned before walking order existed
     const items = await q<any>(
       `SELECT si.session_item_id FROM session_items si
          JOIN stock_records sr ON sr.stock_record_id = si.stock_record_id JOIN stores st ON st.store_id = sr.store_id
@@ -770,6 +819,8 @@ export async function decideApproval(user: Actor, approvalId: number, decision: 
     if (decision === 'REJECTED' && !remarks) throw badRequest('Please give a reason for rejecting');
     const d = await one<any>('SELECT * FROM discrepancies WHERE discrepancy_id = ? FOR UPDATE', [a.discrepancy_id], conn);
     const si = await one<any>('SELECT * FROM session_items WHERE session_item_id = ?', [d.session_item_id], conn);
+    // A closed or cancelled count can't change book balances any more.
+    assertOpen(await one<any>('SELECT status FROM stock_count_sessions WHERE session_id = ?', [si.session_id], conn));
 
     await exec(`UPDATE approvals SET decision = ?, decided_by = ?, decided_at = NOW(), remarks = ? WHERE approval_id = ?`, [decision, user.id, remarks ?? null, approvalId], conn);
     if (decision === 'APPROVED') {

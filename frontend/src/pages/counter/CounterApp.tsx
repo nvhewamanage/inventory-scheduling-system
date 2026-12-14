@@ -9,7 +9,7 @@ import { Logo, NotificationBell } from '../../components/Layout';
 import { Button, ConfirmDialog, Empty, Loading, Notice, Progress, StatusPill, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { fmtDateTime, relTime } from '../../lib/format';
+import { fmtDateTime, matNo, relTime } from '../../lib/format';
 import './CounterApp.css';
 
 /**
@@ -216,7 +216,7 @@ function CountScreen() {
   const q = find.trim().toLowerCase();
   const shown = items
     .map((x, i) => ({ x, i }))
-    .filter(({ x }) => (!openIds || openIds.has(x.id)) && (!q || `${x.rackBin} ${x.description} ${x.matCode}`.toLowerCase().includes(q)));
+    .filter(({ x }) => (!openIds || openIds.has(x.id)) && (!q || `${x.rackBin} ${x.description} ${matNo(x.matCode)}`.toLowerCase().includes(q)));
 
   return (
     <>
@@ -248,7 +248,7 @@ function CountScreen() {
             </div>
             <div className="cnt-item-body">
               <div className="cnt-item-name">{it.description}</div>
-              <div className="cnt-item-code"><span className="mono">{it.matCode}</span> · Unit <b>{it.unit}</b></div>
+              <div className="cnt-item-code"><span className="mono">{matNo(it.matCode)}</span> · Unit <b>{it.unit}</b></div>
 
               <label className="cnt-qty-label" htmlFor="cnt-qty">How many {it.unit} did you count?</label>
               <div className="cnt-qty">
