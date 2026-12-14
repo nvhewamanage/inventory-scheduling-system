@@ -6,7 +6,7 @@ import { Badge, Button, Card, Segmented, Empty, Field, Loading, Modal, Notice, P
 import { ItemHistoryModal, useRefreshWorkflow } from '../components/workflow';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fmtDateTime, fmtMoney, fmtNum, fmtSigned, relTime } from '../lib/format';
+import { fmtDateTime, fmtMoney, fmtNum, fmtSigned, matNo, relTime } from '../lib/format';
 
 export default function Approvals() {
   const { user } = useAuth();
@@ -29,7 +29,7 @@ export default function Approvals() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 text-xs text-zinc-500"><span className="mono">#{a.id}</span> · <Badge>{a.locationCode}</Badge> <span className="mono">{a.sloc} · {a.rackBin}</span></div>
                     <button onClick={() => setHistory(a.sessionItemId)} className="mt-1 text-left text-[15px] font-semibold hover:text-brand-700">{a.description}</button>
-                    <div className="mono text-[12.5px] text-zinc-500">{a.matCode} · {a.sessionCode}</div>
+                    <div className="mono text-[12.5px] text-zinc-500">{matNo(a.matCode)} · {a.sessionCode}</div>
                   </div>
                   <StatusPill status="PENDING" />
                 </div>
@@ -59,7 +59,7 @@ export default function Approvals() {
               {data.map((a) => (
                 <tr key={a.id}>
                   <td className="mono">{a.id}</td>
-                  <td><div className="max-w-[240px] truncate">{a.description}</div><div className="mono text-zinc-500">{a.matCode}</div></td>
+                  <td><div className="max-w-[240px] truncate">{a.description}</div><div className="mono text-zinc-500">{matNo(a.matCode)}</div></td>
                   <td className="mono">{a.locationCode}</td>
                   <td className="num">{fmtNum(a.previousQty)} → {fmtNum(a.proposedQty)}</td>
                   <td className="num">{fmtMoney(a.changeValue)}</td>
@@ -93,7 +93,7 @@ function DecideModal({ d, onClose }: { d: { a: any; decision: 'APPROVED' | 'REJE
     <Modal open onClose={onClose} size="sm" title={approve ? 'Approve stock adjustment' : 'Reject stock adjustment'}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant={approve ? 'success' : 'danger'} loading={m.isPending} disabled={!approve && remarks.trim().length < 3} onClick={() => m.mutate()}>{approve ? 'Approve' : 'Reject'}</Button></>}>
       <p className="text-sm text-zinc-600">{approve
-        ? <>The official book balance of <b>{d.a.matCode}</b> at {d.a.rackBin} changes from <b>{fmtNum(d.a.previousQty)}</b> to <b>{fmtNum(d.a.proposedQty)}</b>.</>
+        ? <>The official book balance of <b>{matNo(d.a.matCode)}</b> at {d.a.rackBin} changes from <b>{fmtNum(d.a.previousQty)}</b> to <b>{fmtNum(d.a.proposedQty)}</b>.</>
         : 'The discrepancy goes back to Finance as open. Please explain why.'}</p>
       <Field label={approve ? 'Remarks (optional)' : 'Reason for rejecting'} className="mt-4"><Textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></Field>
     </Modal>

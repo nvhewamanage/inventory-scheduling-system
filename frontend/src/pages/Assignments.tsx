@@ -6,7 +6,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Card, Empty, Loading, PageHeader, Pager, Progress, SearchInput, Segmented, StatusPill, Tabs } from '../components/ui';
 import { api, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fmtDateTime, fmtNum, relTime } from '../lib/format';
+import { fmtDateTime, fmtNum, matNo, relTime } from '../lib/format';
 
 const F = [['', 'Live', 'ACTIVE,OVERDUE,SCHEDULED'], ['OVERDUE', 'Overdue', 'OVERDUE'], ['ACTIVE', 'Active', 'ACTIVE'], ['SCHEDULED', 'Scheduled', 'SCHEDULED'], ['SUBMITTED', 'Submitted', 'SUBMITTED'], ['CANCELLED', 'Cancelled', 'CANCELLED']] as const;
 type Tab = 'assignments' | 'recounts';
@@ -93,7 +93,7 @@ function RecountList({ rows, loading }: { rows?: any[]; loading: boolean }) {
               <tbody>
                 {list.map((r) => (
                   <tr key={r.id}>
-                    <td><div className="max-w-[240px] truncate font-medium">{r.description}</div><div className="mono text-xs text-zinc-500">{r.matCode} · {r.rackBin}</div></td>
+                    <td><div className="max-w-[240px] truncate font-medium">{r.description}</div><div className="mono text-xs text-zinc-500">{matNo(r.matCode)} · {r.rackBin}</div></td>
                     <td><Link to={`/sessions/${r.sessionId}?tab=recounts`} className="mono hover:text-brand-600">{r.sessionCode}</Link></td>
                     <td className="num">{fmtNum(r.bookQty)}</td>
                     <td className="num">{fmtNum(r.lastCount)}</td>

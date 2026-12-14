@@ -17,6 +17,7 @@ import sessionRoutes from './routes/sessions';
 import systemRoutes from './routes/system';
 import userRoutes from './routes/users';
 import { startScheduler } from './services/scheduler';
+import { resequenceOpenSessions } from './services/workflow';
 import { errorHandler } from './utils/http';
 
 const app = express();
@@ -49,4 +50,6 @@ app.use(errorHandler);
 app.listen(env.port, () => {
   console.log(`CPSTL IMS API listening on http://localhost:${env.port}`);
   startScheduler(env.schedulerIntervalSeconds);
+  // Open stock counts planned before walking order existed get numbered once, so screens and saved splits agree.
+  resequenceOpenSessions().catch((e) => console.error('[startup] walking order', e));
 });

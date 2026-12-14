@@ -9,7 +9,7 @@ import { CountTrend, Ring, StatusBar, StatusLegend } from '../../components/char
 import { Badge, Button, Card, Empty, ErrorBox, Loading, Stat, StatusPill } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { fmtDate, fmtDateTime, fmtMoney, fmtNum, fmtSigned, pct, relTime } from '../../lib/format';
+import { fmtDate, fmtDateTime, fmtMoney, fmtNum, fmtSigned, matNo, pct, relTime } from '../../lib/format';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -111,7 +111,7 @@ function BranchDashboard({ d }: { d: any }) {
               <tbody>
                 {d.pendingApprovals.map((a: any) => (
                   <tr key={a.id}>
-                    <td><div className="font-medium">{a.description}</div><div className="mono text-zinc-500">{a.matCode}</div></td>
+                    <td><div className="font-medium">{a.description}</div><div className="mono text-zinc-500">{matNo(a.matCode)}</div></td>
                     <td className="num">{fmtNum(a.previousQty)} → <b>{fmtNum(a.proposedQty)}</b></td>
                     <td className={`num font-medium ${a.changeValue < 0 ? 'text-red-700' : 'text-emerald-700'}`}>{fmtMoney(a.changeValue)}</td>
                     <td className="text-zinc-600">{a.requestedBy}<div className="text-xs text-zinc-400">{relTime(a.requestedAt)}</div></td>
@@ -231,7 +231,7 @@ function TopDiscrepancies({ rows, compact }: { rows: any[]; compact?: boolean })
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td><div className="max-w-[220px] truncate font-medium">{r.description}</div><div className="mono text-zinc-500">{r.matCode}</div></td>
+                <td><div className="max-w-[220px] truncate font-medium">{r.description}</div><div className="mono text-zinc-500">{matNo(r.matCode)}</div></td>
                 {!compact && <td><Link className="mono whitespace-nowrap text-zinc-600 hover:text-zinc-900" to={`/sessions/${r.sessionId}?tab=review`}>{r.sessionCode}</Link></td>}
                 <td className="num">{fmtSigned(r.difference)} <span className="text-xs text-zinc-400">{r.unit}</span></td>
                 <td className={`num font-medium ${r.valueDifference < 0 ? 'text-red-700' : 'text-emerald-700'}`}>{fmtMoney(r.valueDifference, true)}</td>

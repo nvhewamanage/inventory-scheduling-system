@@ -10,7 +10,20 @@
 .shell-drawer-panel { @apply absolute inset-y-0 left-0 w-[268px] shadow-xl; }
 .shell-drawer-close { @apply absolute top-4 left-[280px]; }
 .shell-content { @apply flex min-w-0 flex-1 flex-col overflow-y-auto; }
-.shell-main { @apply mx-auto w-full max-w-[1480px] flex-1 px-4 pt-2 pb-10 sm:px-6 lg:px-8; }
+/* On phones the bottom padding keeps the last rows clear of the floating menu bar */
+.shell-main { @apply mx-auto w-full max-w-[1480px] flex-1 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 sm:pb-10 lg:px-8; }
+
+/* Phone menu bar: plain white strip along the bottom edge, above the iPhone home bar / Android gesture bar */
+.mobile-nav { @apply fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white pb-[env(safe-area-inset-bottom)] sm:hidden; }
+.mobile-nav-link { @apply relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-zinc-500 transition-colors duration-150 select-none; -webkit-tap-highlight-color: transparent; }
+.mobile-nav-link::before { content: ''; @apply absolute top-0 left-1/2 h-0.5 w-0 -translate-x-1/2 rounded-full bg-[#c41a12] transition-all duration-200; }
+.mobile-nav-icon { @apply grid place-items-center; }
+.mobile-nav-icon .nav-icon { @apply size-5 text-current; }
+.mobile-nav-label { @apply max-w-full truncate px-0.5 text-[11px] leading-none; }
+.mobile-nav-link.active { @apply text-[#c41a12]; }
+.mobile-nav-link.active::before { @apply w-8; }
+.mobile-nav-link.active .mobile-nav-label { @apply font-semibold; }
+.mobile-nav-badge { @apply absolute top-1.5 left-[calc(50%+0.35rem)] min-w-4 rounded-full bg-brand-600 px-1 text-center text-[10px] leading-4 font-semibold text-white tabular-nums; }
 
 /* Sidebar: red bar at the top, light grey menu under it */
 .sidebar { @apply flex h-full flex-col bg-[#f8f7f6]; }
@@ -58,6 +71,7 @@
 .sidebar-user { @apply relative border-t border-black/[0.07] p-3; }
 .user-card { @apply flex w-full items-center gap-3 rounded-xl bg-white px-3 py-2.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.06] transition hover:bg-zinc-50; }
 .user-card-initials { @apply grid size-9 shrink-0 place-items-center rounded-full bg-[#c41a12] text-[12px] font-semibold text-white; }
+.user-card-icon { @apply size-9 shrink-0 text-zinc-900; }
 .user-card-text { @apply min-w-0 flex-1 leading-tight; }
 .user-card-name { @apply truncate text-[14px] font-semibold text-zinc-900; }
 .user-card-role { @apply truncate text-[11.5px] text-zinc-500; }
@@ -78,7 +92,7 @@
 
 /* Top bar */
 .topbar { @apply sticky top-0 z-20 flex h-[72px] shrink-0 items-center gap-3 bg-canvas px-4 sm:px-6 lg:px-8; }
-.topbar-menu { @apply lg:hidden; }
+.topbar-menu { @apply max-sm:hidden lg:hidden; } /* phones use "More" in the bottom bar */
 .topbar-greeting { @apply hidden min-w-0 leading-tight md:block; }
 .topbar-hello { @apply text-[17px] font-semibold tracking-tight text-zinc-900; }
 .topbar-role { @apply text-[13px] text-zinc-500; }
@@ -92,10 +106,12 @@
 .bell-plain { @apply relative rounded-lg p-2 text-zinc-600 hover:bg-zinc-100; }
 .bell-count { @apply absolute -top-1.5 -right-1.5 grid min-w-[18px] place-items-center rounded-full bg-brand-500 px-1 text-[10px] leading-[18px] font-bold text-white ring-2 ring-white; }
 .bell-panel { @apply absolute right-0 z-40 mt-2 w-[380px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-line bg-white text-zinc-900 shadow-2xl; }
+/* Phones: the bell isn't always at the screen edge, so the panel spans the screen under the header instead */
+.bell-panel { @apply max-sm:fixed max-sm:inset-x-3 max-sm:top-[calc(env(safe-area-inset-top)+4.75rem)] max-sm:mt-0 max-sm:w-auto max-sm:max-w-none; }
 .bell-panel-head { @apply flex items-center justify-between px-4 py-3; }
 .bell-panel-title { @apply text-sm font-semibold; }
 .bell-read-all { @apply text-xs font-medium text-brand-600 hover:underline; }
-.bell-list { @apply max-h-[420px] overflow-y-auto border-t border-line; }
+.bell-list { @apply max-h-[min(420px,calc(100dvh-10rem))] overflow-y-auto border-t border-line; }
 .bell-empty { @apply px-4 py-10 text-center text-sm text-zinc-500; }
 .bell-item { @apply flex w-full gap-3 border-b border-zinc-100 px-4 py-3 text-left hover:bg-zinc-50; }
 .bell-item.unread { @apply bg-brand-50/40; }

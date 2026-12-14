@@ -314,20 +314,29 @@ r.get('/sessions/:id/sheet', requirePerm('session.view'), async (req, res) => {
       short: blank || last === null ? null : Number(x.bookQty) - Number(last),
     };
   });
-  const title = `Stock Count Sheet – ${s.code} ${s.name}`;
+  // A Counter's sheet says which stretch of the store it covers, e.g. "AS-00016: 28-K-A-B → 30-K-B-C (45 items)".
+  let part = '';
+  if (req.query.assignmentId) {
+    const a = await one<any>('SELECT assignment_code FROM count_assignments WHERE assignment_id = ? AND session_id = ?', [Number(req.query.assignmentId), id]);
+    const located = sheet.filter((x) => x.rackBin);
+    const range = located.length ? `${located[0].rackBin} → ${located[located.length - 1].rackBin}` : 'Unlocated only';
+    const unlocated = sheet.length - located.length;
+    part = ` · ${a?.assignment_code ?? 'Assignment'}: ${range} (${sheet.length} items${unlocated ? `, ${unlocated} unlocated` : ''})`;
+  }
+  const title = `Stock Count Sheet – ${s.code} ${s.name}${part}`;
   const subtitle = `${s.locationCode} ${s.locationName} · ${rows.length} items · status ${s.status}${blank ? ' · blank sheet for field use' : ''}`;
   await audit(req.user!, { action: 'SHEET_EXPORT', entityType: 'session', entityId: id, summary: `Exported count sheet for ${s.code} (${req.query.format ?? 'xlsx'})` }, undefined, req);
   const fname = `${s.code}_count_sheet`;
+  const cfg = await getConfig();
   if (req.query.format === 'pdf') {
-    const cfg = await getConfig();
-    const buf = await tablePdf({ org: cfg.organization_name, title, subtitle, columns: MATERIAL_PDF_COLUMNS, rows: materialPdfRows(sheet, blank && cfg.blind_count), signatures: true });
+    const buf = await tablePdf({ org: cfg.organization_name, title, subtitle, columns: MATERIAL_PDF_COLUMNS, rows: materialPdfRows(sheet, blank && cfg.blind_count, true), signatures: true });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${fname}.pdf"`);
     return res.send(buf);
   }
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="${fname}.xlsx"`);
-  res.send(materialSheetXlsx(sheet, title));
+  res.send(materialSheetXlsx(sheet, title, blank && cfg.blind_count, true));
 });
 
 // ------------------------------------------------------------------ assignments

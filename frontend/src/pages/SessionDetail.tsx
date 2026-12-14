@@ -15,7 +15,7 @@ import { ScheduleAndAccountant, scheduleWindow, type ScheduleValue } from '../co
 import { AssignmentBuilder, ItemHistoryModal, SplitAssignmentModal, useRangeSelection, useRefreshWorkflow } from '../components/workflow';
 import { api, download, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fmtDateTime, fmtMoney, fmtNum, pct, relTime, toLocalInput } from '../lib/format';
+import { fmtDateTime, fmtMoney, fmtNum, matNo, pct, relTime, toLocalInput } from '../lib/format';
 
 type Tab = 'overview' | 'materials' | 'assignments' | 'review' | 'recounts';
 
@@ -188,7 +188,7 @@ function Materials({ s, open }: { s: any; open: boolean }) {
                   <tr key={r.id} className={clsx(sel.has(r.id) && 'selected')}>
                     {manage && <td><input type="checkbox" className="size-4 accent-brand-600" checked={sel.has(r.id)} onClick={(e) => toggle(r.id, e.shiftKey)} readOnly /></td>}
                     <td className="text-zinc-500 tabular-nums">{r.serNo}</td>
-                    <td className="mono">{r.matCode}</td>
+                    <td className="mono">{matNo(r.matCode)}</td>
                     <td className="max-w-[280px]"><button className="truncate text-left hover:text-brand-700" onClick={() => setHistory(r.id)}>{r.description}</button></td>
                     <td className="text-zinc-500">{r.unit}</td>
                     <td className="mono text-zinc-500">{r.sloc}</td>
@@ -258,7 +258,7 @@ function AddMaterialsModal({ open, onClose, s }: { open: boolean; onClose: () =>
         ))}
       </div>
       {result && (result.conflicts.length > 0 ? (
-        <div className="mb-3"><Notice tone="warning">{result.added} added. <b>{result.conflicts.length}</b> skipped because they are already in another open stocktake: {result.conflicts.slice(0, 5).map((c: any) => `${c.matCode} (${c.session})`).join(', ')}{result.conflicts.length > 5 ? '…' : ''}</Notice></div>
+        <div className="mb-3"><Notice tone="warning">{result.added} added. <b>{result.conflicts.length}</b> skipped because they are already in another open stocktake: {result.conflicts.slice(0, 5).map((c: any) => `${matNo(c.matCode)} (${c.session})`).join(', ')}{result.conflicts.length > 5 ? '…' : ''}</Notice></div>
       ) : <div className="mb-3"><Notice tone="good">{result.added} material(s) added.</Notice></div>)}
       {cands.isLoading ? <Loading /> : (
         <div className="max-h-[50vh] overflow-auto rounded-lg border border-line scroll-thin">
@@ -276,7 +276,7 @@ function AddMaterialsModal({ open, onClose, s }: { open: boolean; onClose: () =>
                     <td><input type="checkbox" className="size-4 accent-brand-600" disabled={locked} checked={sel.has(r.id)} readOnly /></td>
                     <td className="text-zinc-500 tabular-nums">{r.serNo}</td>
                     <td className="mono font-medium">{r.rackBin}</td>
-                    <td className="mono">{r.matCode}</td>
+                    <td className="mono">{matNo(r.matCode)}</td>
                     <td className="max-w-[300px] truncate">{r.description}</td>
                     <td className="text-zinc-500">{r.unit}</td>
                     <td className="num">{fmtNum(r.bookBalance)}</td>
@@ -344,7 +344,7 @@ function AssignmentsTab({ s, open }: { s: any; open: boolean }) {
                     <td><StatusPill status={a.status} />{a.submittedAt && <div className="mt-1 text-xs text-zinc-500">{fmtDateTime(a.submittedAt)}</div>}</td>
                     <td>
                       <div className="flex justify-end gap-1">
-                        <Button size="sm" variant="ghost" title="Download assignment sheet" icon={<Download className="size-4" />} onClick={() => download(`/sessions/${s.id}/sheet?format=pdf&blank=1&assignmentId=${a.id}`).catch((e) => toast.err(e))} />
+                        <Button size="sm" variant="ghost" title="Download assignment sheet (Excel)" icon={<Download className="size-4" />} onClick={() => download(`/sessions/${s.id}/sheet?format=xlsx&blank=1&assignmentId=${a.id}`).catch((e) => toast.err(e))} />
                         {manage && a.status === 'SCHEDULED' && <Button size="sm" variant="ghost" title="Start now" icon={<Play className="size-4" />} onClick={() => activate.mutate(a.id)} />}
                         {manage && ['SCHEDULED', 'ACTIVE', 'OVERDUE'].includes(a.status) && <>
                           <Button size="sm" variant="ghost" title={a.status === 'SCHEDULED' ? 'Edit schedule' : 'Extend deadline'} icon={<Pencil className="size-4" />} onClick={() => setEdit(a)} />
@@ -428,7 +428,7 @@ function Recounts({ s, open }: { s: any; open: boolean }) {
               {data.map((r) => (
                 <tr key={r.id}>
                   <td className="mono font-medium">{r.rackBin}</td>
-                  <td><div className="max-w-[240px] truncate">{r.description}</div><div className="mono text-zinc-500">{r.matCode}</div></td>
+                  <td><div className="max-w-[240px] truncate">{r.description}</div><div className="mono text-zinc-500">{matNo(r.matCode)}</div></td>
                   <td className="num">{fmtNum(r.bookQty)}</td>
                   <td className="num">{fmtNum(r.lastCount)}</td>
                   <td className="mono text-xs">{r.previousCounters}</td>

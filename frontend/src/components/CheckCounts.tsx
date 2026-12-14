@@ -4,7 +4,7 @@ import { CheckCheck, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
-import { fmtMoney, fmtNum, fmtSigned } from '../lib/format';
+import { fmtMoney, fmtNum, fmtSigned, matNo } from '../lib/format';
 import { Button, ConfirmDialog, Empty, Loading, SearchInput, Tabs, useToast } from './ui';
 import { ItemHistoryModal, RecountModal, ResolveModal, useRangeSelection, useRefreshWorkflow } from './workflow';
 import './CheckCounts.css';
@@ -106,11 +106,11 @@ export function CheckCounts({ s, open }: { s: any; open: boolean }) {
                   const diff = r.discrepancyStatus === 'RESOLVED' ? null : r.difference;
                   return (
                     <tr key={r.id} className={clsx(sel.has(r.id) && 'selected')}>
-                      {ticking && <td className="chk-tick"><input type="checkbox" aria-label={`Tick ${r.matCode}`} checked={sel.has(r.id)} onClick={(e) => toggle(r.id, e.shiftKey)} readOnly /></td>}
+                      {ticking && <td className="chk-tick"><input type="checkbox" aria-label={`Tick ${matNo(r.matCode)}`} checked={sel.has(r.id)} onClick={(e) => toggle(r.id, e.shiftKey)} readOnly /></td>}
                       <td className="mono chk-bin">{r.rackBin}</td>
                       <td className="chk-material">
                         <button className="chk-material-name" onClick={() => setHistory(r.id)} title="See every count of this material">{r.description}</button>
-                        <span className="mono chk-material-code">{r.matCode}</span>
+                        <span className="mono chk-material-code">{matNo(r.matCode)}</span>
                         {r.lastRemarks && <span className="chk-remark">Counter's note: {r.lastRemarks}</span>}
                       </td>
                       <td className="num">{fmtNum(r.bookQty)}</td>

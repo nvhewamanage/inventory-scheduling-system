@@ -43,6 +43,9 @@ export function toLocalInput(d: Date) {
 
 export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
+/** Rows uploaded without a material number carry a NO-CODE-… marker; show it in words, never as a number. */
+export const matNo = (code: string | null | undefined) => (!code ? '' : code.startsWith('NO-CODE-') ? '(no material number)' : code);
+
 export const initials = (name: string) =>
   name.split(/[\s._]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 

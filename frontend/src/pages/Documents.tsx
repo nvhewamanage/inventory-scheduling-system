@@ -4,10 +4,13 @@ import { Link } from 'react-router-dom';
 import { Badge, Button, Card, Empty, Loading, Notice, PageHeader, useToast } from '../components/ui';
 import { api, download } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
+import './Documents.css';
 
 export default function Documents() {
   const toast = useToast();
   const { data, isLoading } = useQuery({ queryKey: ['documents'], queryFn: () => api.get<any[]>('/documents') });
+  const get = (d: any, format: 'xlsx' | 'pdf') =>
+    download(`/documents/${d.id}/download?format=${format}`, d.fileName.replace(/\.\w+$/, `.${format}`)).catch((e) => toast.err(e));
   return (
     <>
       <PageHeader eyebrow="Inventory" title="Selected-item documents"
@@ -26,7 +29,12 @@ export default function Documents() {
                   <td className="num">{d.itemCount.toLocaleString()}</td>
                   <td>{d.requestedBy}</td>
                   <td className="text-[13px]">{fmtDateTime(d.requestedAt)}</td>
-                  <td className="text-right"><Button size="sm" variant="secondary" icon={<Download className="size-3.5" />} onClick={() => download(`/documents/${d.id}/download`, d.fileName).catch((e) => toast.err(e))}>Download</Button></td>
+                  <td>
+                    <div className="doc-downloads">
+                      <Button size="sm" variant="secondary" icon={<Download className="size-3.5" />} onClick={() => get(d, 'xlsx')}>Excel</Button>
+                      <Button size="sm" variant="secondary" icon={<Download className="size-3.5" />} onClick={() => get(d, 'pdf')}>PDF</Button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

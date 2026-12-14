@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import PDFDocument from 'pdfkit';
 import * as XLSX from 'xlsx';
+import { cleanMissing, cleanRackBin, isNoCode, noCodeFor } from './walkOrder';
 
 const LOGO = path.resolve(__dirname, '../../assets/cpstl-logo.png');
 
@@ -30,18 +31,41 @@ export interface SheetRow {
 }
 
 const toArray = (r: SheetRow) => [
-  r.serNo ?? '', r.matCode, r.description, r.unit, r.plant, r.sloc, r.rackBin,
+  r.serNo ?? '', isNoCode(r.matCode) ? '' : r.matCode, r.description, r.unit, r.plant, r.sloc, r.rackBin,
   r.bookBalance ?? '', r.unitPrice ?? '', r.count1 ?? '', r.count2 ?? '', r.short ?? '',
 ];
 
-/** Build an .xlsx with an INVENTORY sheet in the CPSTL layout. Mat Code is forced to text. */
-export function materialSheetXlsx(rows: SheetRow[], title?: string): Buffer {
+export const UNLOCATED_HEADING = 'Unlocated: no Rack & Bin. Find these in the store.';
+
+/**
+ * Where the "Unlocated" heading goes in a list sorted in walking order: before the first row
+ * without a Rack & Bin, if every row after it has none either. -1 when there is no such tail.
+ */
+export function unlocatedStart(rows: SheetRow[]): number {
+  const i = rows.findIndex((r) => !r.rackBin);
+  return i >= 0 && rows.slice(i).every((r) => !r.rackBin) ? i : -1;
+}
+
+/**
+ * Build an .xlsx with an INVENTORY sheet in the CPSTL layout. Mat Code is forced to text.
+ * `blind` leaves Book Balance and Short empty, for sheets handed to Counters.
+ * `unlocatedHeading` puts a heading above the materials with no Rack & Bin (count sheets).
+ * It sits alone in the first column, so uploading the sheet again skips it as a blank line.
+ */
+export function materialSheetXlsx(rows: SheetRow[], title?: string, blind = false, unlocatedHeading = false): Buffer {
   const header: (string | number)[][] = [];
   if (title) header.push([title], []);
-  const aoa = [...header, [...CPSTL_COLUMNS], ...rows.map(toArray)];
+  const body: (string | number)[][] = rows.map((r) => {
+    const a = toArray(r);
+    if (blind) { a[7] = ''; a[11] = ''; }
+    return a;
+  });
+  const cut = unlocatedHeading ? unlocatedStart(rows) : -1;
+  if (cut >= 0) body.splice(cut, 0, [UNLOCATED_HEADING]);
+  const aoa = [...header, [...CPSTL_COLUMNS], ...body];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   const start = header.length + 1;
-  rows.forEach((_, i) => {
+  body.forEach((_, i) => {
     const cell = ws[XLSX.utils.encode_cell({ r: start + i, c: 1 })];
     if (cell) { cell.t = 's'; cell.v = String(cell.v); }
   });
@@ -149,12 +173,16 @@ export const MATERIAL_PDF_COLUMNS: PdfColumn[] = [
   { label: '2nd Count', width: 7, align: 'right' }, { label: 'Short', width: 6, align: 'right' },
 ];
 
-export const materialPdfRows = (rows: SheetRow[], blind = false) =>
-  rows.map((r) => {
+export const materialPdfRows = (rows: SheetRow[], blind = false, unlocatedHeading = false) => {
+  const out = rows.map((r) => {
     const a = toArray(r);
     if (blind) { a[7] = ''; a[11] = ''; }
     return a.map((v) => (typeof v === 'number' ? v.toLocaleString('en-US', { maximumFractionDigits: 3 }) : v));
   });
+  const cut = unlocatedHeading ? unlocatedStart(rows) : -1;
+  if (cut >= 0) out.splice(cut, 0, ['', '', UNLOCATED_HEADING, '', '', '', '', '', '', '', '', '']);
+  return out;
+};
 
 // ------------------------------------------------------------------ import
 export interface ImportedRow {
@@ -212,19 +240,23 @@ export function parseMaterialWorkbook(buf: Buffer, opts: { storeKnown?: boolean 
     const line = raw[r];
     const get = (k: keyof ImportedRow) => (cols[k] !== undefined ? String(line[cols[k]!] ?? '').trim() : '');
     const getNum = (k: keyof ImportedRow) => (cols[k] !== undefined ? toNum(rawNum[r]?.[cols[k]!]) : 0);
-    const matCode = get('matCode');
-    if (!matCode && !get('description')) continue; // blank line
+    const code = cleanMissing(get('matCode'));
+    const rackBin = cleanRackBin(get('rackBin'));
+    const description = get('description');
+    if (!code && !description && !rackBin) continue; // blank line
     const rowNo = r + 1;
     const book = getNum('bookBalance');
     const price = getNum('unitPrice');
-    if (!matCode) { errors.push({ rowNo, message: 'Mat Code is empty' }); continue; }
+    // A row needs at least a material number or a Rack & Bin, otherwise nobody could find it.
+    if (!code && !rackBin) { errors.push({ rowNo, message: 'Needs a material number or a Rack & Bin' }); continue; }
     if (isNaN(book)) { errors.push({ rowNo, message: `Book Balance is not a number` }); continue; }
     if (isNaN(price)) { errors.push({ rowNo, message: `Unit Price is not a number` }); continue; }
     const ser = toNum(get('serNo'));
     rows.push({
-      rowNo, serNo: isNaN(ser) || get('serNo') === '' ? null : ser, matCode,
-      description: get('description') || '(no description)', unit: get('unit') || 'EA',
-      plant: get('plant'), sloc: get('sloc'), rackBin: get('rackBin'),
+      rowNo, serNo: isNaN(ser) || get('serNo') === '' ? null : ser,
+      matCode: code || noCodeFor(description, `${get('plant')}|${get('sloc')}|${rackBin}`),
+      description: description || '(no description)', unit: get('unit') || 'EA',
+      plant: get('plant'), sloc: get('sloc'), rackBin,
       bookBalance: book || 0, unitPrice: price || 0,
     });
   }

@@ -132,7 +132,7 @@ async function main() {
 
   // ---------------------------------------------------------- users
   const staff: [string, string, string, string, string[]][] = [
-    ['head', 'Ananda Wijesinghe', 'HEAD', 'Head of Finance & Systems', []],
+    ['head', 'System Administrator', 'HEAD', 'Head of Finance & Systems', []],
     ['fm.dilani', 'Dilani Wickramasinghe', 'FINANCE_MANAGER', 'Finance Manager', []],
     ['acc.kasun', 'Kasun Mendis', 'ACCOUNTANT', 'Accountant', ['3021', '3045']],
     ['acc.tharushi', 'Tharushi Perera', 'ACCOUNTANT', 'Accountant', ['3045', '3050']],

@@ -9,6 +9,7 @@ import {
 } from '../components/ui';
 import { api, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { ProfileIcon } from '../components/Layout';
 import { fmtDateTime, initials, relTime } from '../lib/format';
 
 type Tab = 'users' | 'roles' | 'access';
@@ -101,7 +102,9 @@ function UserList({ openNew, initialRole }: { openNew: boolean; initialRole: str
                   <tr key={u.id} className="cursor-pointer" onClick={() => setView(u)}>
                     <td>
                       <div className="flex items-center gap-3">
-                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-zinc-100 text-[12px] font-semibold text-zinc-600">{initials(u.fullName)}</span>
+                        {u.roleCode === 'HEAD'
+                          ? <ProfileIcon className="size-8 shrink-0 text-zinc-800" />
+                          : <span className="grid size-8 shrink-0 place-items-center rounded-full bg-zinc-100 text-[12px] font-semibold text-zinc-600">{initials(u.fullName)}</span>}
                         <div className="min-w-0"><div className="font-medium">{u.fullName}</div><div className="mono text-xs text-zinc-500">{u.username}{u.designation ? ` · ${u.designation}` : ''}</div></div>
                       </div>
                     </td>
@@ -241,7 +244,9 @@ function UserModal({ u, onClose, roles, locations }: { u: any; onClose: () => vo
       footer={created ? <Button onClick={onClose}>Done</Button> : <><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} onClick={() => m.mutate()}>{u.id ? 'Save' : 'Create user'}</Button></>}>
       {created ? <SecretReveal username={created.username} password={created.password} /> : (
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Full name"><Input value={f.fullName} onChange={set('fullName')} /></Field>
+          {f.roleCode === 'HEAD'
+            ? <Field label="Name" hint="This account has no personal name."><Input value="System Administrator" disabled /></Field>
+            : <Field label="Full name"><Input value={f.fullName} onChange={set('fullName')} /></Field>}
           <Field label="Username"><Input value={f.username} onChange={set('username')} className="font-mono" /></Field>
           <Field label="Role"><Select value={f.roleCode} onChange={set('roleCode')}>{roles.filter((r) => r.code !== 'COUNTER').map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}</Select></Field>
           <Field label="Designation"><Input value={f.designation} onChange={set('designation')} /></Field>

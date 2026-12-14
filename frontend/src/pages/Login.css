@@ -1,0 +1,81 @@
+@reference "../index.css";
+
+/*
+ * Sign-in page. It always fits on one screen (no scrolling) from small phones up to desktops:
+ * spacing shrinks on narrow screens and again on short ones (phones with browser bars, small laptops).
+ */
+@layer components {
+  .login { @apply relative flex h-dvh flex-col overflow-hidden bg-white; }
+
+  .login-header { @apply relative z-10 flex shrink-0 items-center gap-3 px-6 pt-7 sm:px-14; }
+  .login-logo { @apply size-12; }
+  .login-brand { @apply leading-tight; }
+  .login-brand-name { @apply text-[16px] font-bold tracking-tight text-zinc-900; }
+  .login-brand-org { @apply text-[13px] text-zinc-600; }
+
+  .login-main { @apply relative z-10 flex min-h-0 flex-1 items-center justify-center px-4 py-6; }
+  .login-card { @apply w-full max-w-[452px] overflow-hidden rounded-[20px] bg-white shadow-[0_24px_60px_-12px_rgba(127,29,29,0.22),0_2px_6px_rgba(0,0,0,0.04)] ring-1 ring-[#f3e1df]; }
+  .login-card-bar { @apply h-1.5 bg-gradient-to-r from-[#ef8a85] via-[#DA251C] to-[#a81b14]; }
+  .login-card-body { @apply px-8 py-8 sm:px-10; }
+  .login-title { @apply text-[30px] leading-tight font-bold tracking-tight text-zinc-900; }
+  .login-lead { @apply mt-1.5 text-[15px] text-zinc-600; }
+
+  .login-form { @apply mt-8 space-y-5; }
+  .login-label { @apply mb-2 block text-[14px] font-semibold text-zinc-900; }
+  .login-field-wrap { @apply relative; }
+  .login-field-icon { @apply pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-zinc-500; }
+  .login-field { @apply h-12 w-full rounded-xl border border-[#efd9d7] bg-[#fffafa] pl-11 text-[15px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#e8574f] focus:bg-white focus:ring-4 focus:ring-[#fde0de]; }
+  .login-field.has-toggle { @apply pr-12; }
+  .login-eye { @apply absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1.5 text-zinc-500 hover:text-zinc-800; }
+  .login-remember { @apply flex cursor-pointer items-center gap-2.5 text-[14px] text-zinc-700 select-none; }
+  .login-remember input { @apply size-[18px] rounded accent-[#DA251C]; }
+  .login-submit { @apply flex h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#DA251C] to-[#b01e17] text-[16px] font-semibold text-white shadow-[0_10px_24px_-8px_rgba(218,37,28,0.6)] transition hover:brightness-105 active:translate-y-px disabled:opacity-60 disabled:shadow-none; }
+
+  .login-help { @apply flex items-start gap-3 border-t border-[#f4e2e0] bg-[#fdf6f5] px-8 py-4 text-[14px] text-zinc-600 sm:px-10; }
+  .login-help svg { @apply mt-0.5 size-[18px] shrink-0 text-[#DA251C]; }
+
+  .login-footer { @apply relative z-10 flex shrink-0 flex-col gap-1 px-6 pb-6 text-[13px] text-zinc-500 sm:flex-row sm:justify-between sm:px-14; }
+
+  /* Phones, and any screen that is not very tall: tighter spacing */
+  @media (max-width: 639px), (max-height: 820px) {
+    .login-header { @apply pt-4; }
+    .login-logo { @apply size-10; }
+    .login-main { @apply py-3; }
+    .login-card-body { @apply px-6 py-6 sm:px-8; }
+    .login-title { @apply text-[24px]; }
+    .login-lead { @apply mt-1 text-[14px]; }
+    .login-form { @apply mt-5 space-y-4; }
+    .login-label { @apply mb-1.5 text-[13px]; }
+    .login-field { @apply h-11; }
+    .login-submit { @apply h-12; }
+    .login-help { @apply gap-2.5 px-6 py-3 text-[13px] sm:px-8; }
+    .login-footer { @apply gap-0.5 pb-3 text-[12px]; }
+  }
+
+  /* Short screens (small phones, phones with the keyboard bar, landscape tablets) */
+  @media (max-height: 640px) {
+    .login-header { @apply pt-3; }
+    .login-logo { @apply size-9; }
+    .login-brand-org { @apply text-[12px]; }
+    .login-main { @apply py-2; }
+    .login-card-body { @apply py-5; }
+    .login-title { @apply text-[22px]; }
+    .login-lead { @apply hidden; }
+    .login-form { @apply mt-4 space-y-3; }
+    .login-help { @apply py-2.5; }
+    .login-footer-note { @apply hidden; }
+  }
+
+  /* Phones turned sideways cannot fit the form; let only that case scroll */
+  @media (max-height: 480px) {
+    .login { @apply h-auto min-h-dvh overflow-visible; }
+  }
+
+  /* Background decoration */
+  .login-bg { @apply pointer-events-none absolute inset-0; }
+  .login-bg-wash { @apply absolute inset-0 bg-[radial-gradient(55%_50%_at_62%_0%,rgba(218,37,28,0.55),transparent_70%),radial-gradient(40%_45%_at_100%_8%,rgba(190,28,22,0.75),transparent_70%),radial-gradient(55%_45%_at_12%_18%,rgba(248,168,162,0.65),transparent_70%),radial-gradient(45%_30%_at_95%_38%,rgba(240,120,112,0.4),transparent_70%),radial-gradient(40%_30%_at_3%_52%,rgba(236,150,160,0.4),transparent_70%)]; }
+  .login-bg-fill { @apply absolute inset-0 h-full w-full; }
+  .login-bg-dots { @apply absolute inset-x-0 top-[44%] h-[40%] bg-[radial-gradient(rgba(218,37,28,0.16)_1px,transparent_1.2px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent)]; }
+  .login-bg-lines { @apply absolute inset-x-0 top-[6%] h-[60%] w-full; }
+  .login-bg-emblem { @apply absolute -right-24 -bottom-40 w-[560px] opacity-[0.09] mix-blend-multiply saturate-50 max-sm:w-[380px]; }
+}

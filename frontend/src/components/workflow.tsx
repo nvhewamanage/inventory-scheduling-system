@@ -4,7 +4,7 @@ import { CalendarClock, CheckSquare, Layers, Square, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fmtDateTime, fmtMoney, fmtNum, fmtSigned, relTime, toLocalInput } from '../lib/format';
+import { fmtDateTime, fmtMoney, fmtNum, fmtSigned, matNo, relTime, toLocalInput } from '../lib/format';
 import { Badge, Button, Field, Input, Loading, Modal, Notice, Select, StatusPill, Textarea, useToast } from './ui';
 import './workflow.css';
 
@@ -190,7 +190,7 @@ export function AssignmentBuilder({ open, onClose, sessionId, type }: { open: bo
                         <tr key={r.id} className={clsx('pick-row', sel.has(r.id) && 'selected')} onClick={(e) => toggle(r.id, e.shiftKey)}>
                           <td><input type="checkbox" readOnly checked={sel.has(r.id)} className="row-check" /></td>
                           <td className="mono font-medium">{r.rackBin || '—'}</td>
-                          <td className="mono text-zinc-600">{r.matCode}</td>
+                          <td className="mono text-zinc-600">{matNo(r.matCode)}</td>
                           <td className="cell-desc">{r.description}</td>
                           <td className="wf-muted">{r.unit}</td>
                           {isRecount && <td className="mono wf-meta">{prevBySessionItem.get(r.id)?.join(', ')}</td>}
@@ -408,7 +408,7 @@ export function ItemHistoryModal({ itemId, onClose }: { itemId: number | null; o
   const { data, isLoading } = useQuery({ queryKey: ['session-items', 'history', itemId], queryFn: () => api.get<any>(`/session-items/${itemId}/history`), enabled: !!itemId });
   const it = data?.item;
   return (
-    <Modal open={!!itemId} onClose={onClose} size="lg" title={it ? it.description : 'Item history'} description={it ? `${it.matCode} · ${it.plant}/${it.sloc} · Rack & Bin ${it.rackBin} · ${data.item.sessionCode}` : undefined}>
+    <Modal open={!!itemId} onClose={onClose} size="lg" title={it ? it.description : 'Item history'} description={it ? `${matNo(it.matCode)} · ${it.plant}/${it.sloc} · Rack & Bin ${it.rackBin} · ${data.item.sessionCode}` : undefined}>
       {isLoading || !data ? <Loading /> : (
         <div className="history">
           <div className="history-facts">
@@ -514,7 +514,7 @@ export function ResolveModal({ disc, onClose }: { disc: any | null; onClose: () 
   ];
   const submitLabel = resolution === 'RECOUNT' ? 'Send for recount' : resolution === 'ACCEPT_BOOK' ? 'Close discrepancy' : 'Send for approval';
   return (
-    <Modal open onClose={onClose} title="Decide what to do" description={`${disc.matCode} · ${disc.description}`}
+    <Modal open onClose={onClose} title="Decide what to do" description={`${matNo(disc.matCode)} · ${disc.description}`}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => m.mutate()} loading={m.isPending} disabled={note.trim().length < 5 || (resolution === 'RECOUNT' && !recountLeft) || (resolution === 'PROPOSE_ADJUSTMENT' && (qty === '' || Number(qty) < 0))}>{submitLabel}</Button></>}>
       <div className="resolve-compare">
         <div className="resolve-cell"><div className="wf-meta">Book</div><b className="tabular-nums">{fmtNum(disc.bookQty)}</b></div>
