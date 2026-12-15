@@ -20,7 +20,7 @@ const ROLE_TEXT: Record<string, string> = {
 };
 const roleText = (r: any) => ROLE_TEXT[r.code] ?? r.description;
 
-/** Permissions that can never change for a role (mirrors the server's safety rules). */
+/** Permissions that can never change for a role. The server enforces the same rules. */
 function lockReason(roleCode: string, perm: string): string | null {
   if (roleCode === 'HEAD' && (perm === 'user.manage' || perm === 'role.manage')) return 'Always on, so the system can never be locked out of administration';
   if (roleCode === 'COUNTER') return 'Counter logins are temporary and can only submit counts';

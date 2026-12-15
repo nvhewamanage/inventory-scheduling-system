@@ -5,7 +5,7 @@
 - **Built with:** React 19, TypeScript and Tailwind CSS 4 on the front; Node.js, Express 5 and TypeScript on the back; MySQL 8 for data
 - **Status (December 2026):** every module in the proposal is built and has been tried end to end with demo data. Rules that CPSTL hasn't confirmed yet are settings rather than hard-coded.
 
-Setup steps and demo logins are in [README.md](README.md).
+Setup steps and the first sign-in are in [README.md](README.md).
 
 ## Contents
 
@@ -30,7 +30,7 @@ Finance counts stock across CPSTL's locations: 3 Plants/Branches now, with 11 De
 
 The system keeps the material-sheet layout everyone already knows (the one in `3045.XLS` and `HARD.XLS`) and adds what the spreadsheets couldn't do well:
 
-- dividing the work between Counters by hand, in Rack & Bin order
+- dividing the work between Counters by hand or evenly with one click, in walking order (Rack & Bin, then material number)
 - scheduled start times and deadlines
 - recounts, and following up on differences until they're settled
 - Branch Manager approval before a book balance changes
@@ -42,14 +42,13 @@ The system keeps the material-sheet layout everyone already knows (the one in `3
 cpstl-ims/
 ├─ database/
 │  ├─ schema.sql            tables, constraints, triggers, roles, permissions, default settings
-│  ├─ migrations/           numbered changes for databases that already exist
-│  └─ seed.sql              shared demo data
+│  └─ migrations/           future numbered changes for databases that already exist
 ├─ backend/                 the REST API
 │  ├─ .env                  database login, JWT secret, port (not in Git)
 │  └─ src/
 │     ├─ index.ts           starts the app, mounts the routes, starts the scheduler, serves frontend/dist
 │     ├─ config/env.ts      reads the environment
-│     ├─ db/                pool.ts (queries and transactions), setup.ts, seed.ts, migrate.ts
+│     ├─ db/                pool.ts (queries and transactions), setup.ts, migrate.ts
 │     ├─ middleware/auth.ts login tokens, permission checks, branch limits
 │     ├─ services/
 │     │  ├─ workflow.ts     the counting rules: stock counts, assignments, counts, checking, approval
@@ -107,8 +106,9 @@ Permissions per role are in `role_permissions`, and the Head changes them on the
 1. Plan          Choose the branch, the Accountant, the stores and the start and finish.   DRAFT
 2. Materials     Pick stock records by store, rack or search. A record that's already
                  in another open count is refused.
-3. Assignments   Divide the materials by hand (whole racks, Shift-click ranges) and give
-                 each part to a Counter with a start (now or later) and a deadline.      ACTIVE
+3. Assignments   Divide the materials by hand (whole racks, Shift-click ranges) or evenly
+                 in walking order, and give each part to a Counter with a start (now or
+                 later) and a deadline.                                                   ACTIVE
 4. Counting      The Counter signs in on their phone, counts each item without seeing
                  the book balance, saves as they go and submits. Each item ends up
                  COUNTED (matches the book) or DISCREPANCY.
@@ -143,7 +143,7 @@ Permissions per role are in `role_permissions`, and the Head changes them on the
 | A stock record is material + store + Rack & Bin, not the Mat Code on its own (§6) | Unique key on `stock_records (store_id, material_id, rack_bin)` |
 | Mat Codes keep leading zeros and trailing letters (§6) | Stored as `VARCHAR`. Excel import reads them as text and exports write text cells |
 | A record can't be in two open counts at once (§6, §10) | `session_items.active_lock` is unique and is cleared when the count closes or is cancelled |
-| No automatic division or balancing (§9, §10) | Left out on purpose. The assignment builder only warns when a selection splits a rack |
+| Automatic division (§9, §10) | "Divide evenly" splits the list into equal consecutive blocks in walking order. Building assignments by hand is still there, and it warns when a selection splits a rack |
 | Keep the Rack & Bin order (§6, §10) | The sheet's `sort_order` is copied to `seq_no` and used in every list, assignment and export |
 | Counters see only their own materials, and only from the start time (§9) | The `/counter` routes filter by Counter; items stay hidden while an assignment is `SCHEDULED` |
 | Blind counting | The book quantity is left out of everything a Counter receives (setting `blind_count`) |
@@ -159,7 +159,7 @@ Permissions per role are in `role_permissions`, and the Head changes them on the
 
 ## Data
 
-All table definitions are in [database/schema.sql](database/schema.sql). Databases that already exist are brought up to date with the numbered files in `database/migrations/` (`npm run db:migrate`).
+The whole database is in [database/schema.sql](database/schema.sql): tables, roles, permissions, settings and the System Administrator account, with no demo data. Databases that already exist are brought up to date with the numbered files in `database/migrations/` (`npm run db:migrate`).
 
 | Area | Tables |
 |---|---|
@@ -286,7 +286,7 @@ The environment variables in `backend/.env` are listed in the README.
 Not done yet:
 
 - An automated test suite. The proposal plans Postman tests first, with automated tests added during development.
-- Load testing beyond the ~560 demo records.
+- Load testing with full-size material lists.
 - User acceptance testing with Finance.
 
 ## Waiting on CPSTL (proposal §17)
@@ -304,7 +304,7 @@ Not done yet:
 
 ## Next steps
 
-1. Load the demo data (`npm run db:reset`) and walk through a full count with Finance using the demo accounts.
+1. Build a fresh database (`npm run db:setup`), set up a test branch and walk through a full count with Finance.
 2. Settle the open questions above and adjust settings and permissions to match.
 3. Create the real Plants and SLoc stores, then upload the real `3045.XLS` and `HARD.XLS`.
 4. Add a Postman collection and automated tests for `workflow.ts`.

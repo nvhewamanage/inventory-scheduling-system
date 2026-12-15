@@ -1,6 +1,9 @@
 /**
- * Applies database/migrations/*.sql in name order, once each.
- * Applied migrations are recorded in `schema_migrations`. Safe to run repeatedly.
+ * Runs each file in database/migrations/ once, in name order, and notes it in
+ * `schema_migrations`. Safe to run as often as you like.
+ *
+ * schema.sql already has every change up to December 2026 (the old 001-007). For a new change,
+ * add a numbered file from 008 on, and make the same change in schema.sql so new installs get it.
  *
  *   npm run db:migrate
  */
@@ -18,16 +21,6 @@ async function main() {
     name VARCHAR(150) PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB`);
   const [done] = await conn.query<any[]>('SELECT name FROM schema_migrations');
   const applied = new Set(done.map((d: any) => d.name));
-
-  // A fresh install from schema.sql already contains these changes: mark them applied.
-  const [cols] = await conn.query<any[]>(
-    `SELECT COUNT(*) n FROM information_schema.columns WHERE table_schema = ? AND table_name = 'stock_count_sessions' AND column_name = 'accountant_id'`,
-    [env.db.database],
-  );
-  if (cols[0].n > 0 && !applied.has('001_session_schedule_accountant.sql')) {
-    await conn.query('INSERT INTO schema_migrations (name) VALUES (?)', ['001_session_schedule_accountant.sql']);
-    applied.add('001_session_schedule_accountant.sql');
-  }
 
   let count = 0;
   for (const f of files) {

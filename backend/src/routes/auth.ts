@@ -8,7 +8,8 @@ import { HttpError, parse } from '../utils/http';
 
 const r = Router();
 
-// naive in-memory brute-force protection: 6 failures per username per 10 minutes
+// Simple guard against password guessing: after 6 wrong passwords in a row, that username is
+// locked until 10 minutes after the last attempt. It's kept in memory, so restarting the API clears it.
 const failures = new Map<string, { n: number; until: number }>();
 
 export function publicUser(u: AuthUser) {
@@ -39,7 +40,7 @@ r.post('/login', async (req, res) => {
     throw new HttpError(401, 'Incorrect username or password');
   }
   failures.delete(key);
-  const user = await loadUser(row.user_id); // also enforces status + temporary credential window
+  const user = await loadUser(row.user_id); // also checks the account is active and, for a Counter, inside its login window
   await exec('UPDATE users SET last_login_at = NOW() WHERE user_id = ?', [user.id]);
   await audit(user, { action: 'LOGIN', entityType: 'user', entityId: user.id, summary: `${user.username} signed in` }, undefined, req);
   res.json({ token: signToken(user.id, user.validUntil ?? undefined), user: publicUser(user) });

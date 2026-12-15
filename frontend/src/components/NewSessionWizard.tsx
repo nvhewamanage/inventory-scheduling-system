@@ -8,7 +8,7 @@ import { fmtDateTime, fmtMoney, fmtNum, toLocalInput } from '../lib/format';
 import { Badge, Button, Field, Input, Loading, Modal, Notice, Textarea, useToast } from './ui';
 import './NewSessionWizard.css';
 
-// ------------------------------------------------------------------ shared: schedule + accountant
+// --- Shared: schedule + accountant ---
 export interface ScheduleValue {
   mode: 'now' | 'schedule';
   start: string; // datetime-local
@@ -25,7 +25,7 @@ export function defaultSchedule(): ScheduleValue {
   return { mode: 'schedule', start: toLocalInput(start), end: toLocalInput(end), accountantId: null };
 }
 
-/** Resolved window used for availability and saving. */
+/** The actual start and end times, used to check who is free and when saving. */
 export function scheduleWindow(v: ScheduleValue) {
   const start = v.mode === 'now' ? new Date() : new Date(v.start);
   const end = v.end ? new Date(v.end) : new Date(start.getTime() + 24 * 3600_000);
@@ -150,7 +150,7 @@ export function ScheduleAndAccountant({ value, onChange, locationId }: { value: 
   );
 }
 
-// ------------------------------------------------------------------ wizard
+// --- Wizard ---
 const STEPS = [
   { key: 'branch', label: 'Branch', icon: Building2 },
   { key: 'accountant', label: 'Accountant', icon: UserCheck },

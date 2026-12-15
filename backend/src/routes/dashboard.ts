@@ -5,7 +5,7 @@ import { requirePerm, scopeSql } from '../middleware/auth';
 const r = Router();
 const N = (v: unknown) => Number(v ?? 0);
 
-/** One scoped payload that every staff dashboard composes from. */
+/** Everything the staff dashboards show, limited to the branches the user can see. */
 r.get('/dashboard/summary', requirePerm('dashboard.view'), async (req, res) => {
   const u = req.user!;
   const sc = scopeSql(u, 's.location_id');
@@ -111,7 +111,7 @@ r.get('/dashboard/summary', requirePerm('dashboard.view'), async (req, res) => {
              LEFT JOIN counter_credentials c ON c.user_id = u.user_id AND c.status = 'ACTIVE'`,
         )
       : Promise.resolve(null),
-    // counts submitted per day (last 14 days)
+    // counts submitted each day over the last 14 days
     q<any>(
       `SELECT DATE(ce.submitted_at) AS day, COUNT(*) AS counts, SUM(ce.counted_qty <> ce.book_qty) AS mismatches
          FROM count_entries ce JOIN session_items si ON si.session_item_id = ce.session_item_id

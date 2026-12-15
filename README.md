@@ -6,7 +6,7 @@ The project has three parts:
 
 - `frontend/`: the web app (React 19, TypeScript, Tailwind CSS 4, Vite)
 - `backend/`: the REST API (Node.js, Express 5, TypeScript)
-- `database/`: the MySQL 8 schema, migrations and demo data
+- `database/`: the MySQL 8 schema (one file, `schema.sql`)
 
 This file explains how to get it running. For how the system works (roles, workflow, data model, API), read [project.md](project.md).
 
@@ -18,7 +18,7 @@ This file explains how to get it running. For how the system works (roles, workf
 4. [Installing packages](#installing-packages)
 5. [Checking MySQL is running](#checking-mysql-is-running)
 6. [Creating the database](#creating-the-database)
-7. [Running it](#running-it) and the [demo accounts](#demo-accounts)
+7. [Running it](#running-it) and the [first sign-in](#first-sign-in)
 8. [When something goes wrong](#when-something-goes-wrong)
 9. [Building for production](#building-for-production)
 10. [Where things are](#where-things-are)
@@ -138,34 +138,26 @@ mysql -u root -p -e "SELECT VERSION();"
 
 ## Creating the database
 
-From the `backend` folder, run one of these:
+From the `backend` folder, run:
 
 ```bash
-npm run db:demo     # the shared demo database (database/seed.sql)
-npm run db:reset    # demo data generated fresh, dated from today
+npm run db:setup
 ```
 
-Both create the `cpstl_ims` database with its tables, roles, permissions and settings, and then load demo data. You don't need the MySQL command-line client; the scripts use the details in `.env`.
-
-`database/seed.sql` is a snapshot of our shared demo database, so everyone sees the same locations, stores, 560 stock records, users and history. You can also load it by hand into a database built from `schema.sql`:
+This creates the `cpstl_ims` database from `database/schema.sql`: every table, the roles, permissions and settings, and one account, the System Administrator (`head`). There is no demo data; locations, stores, staff and material lists are added in the app. You don't need the MySQL command-line client; the script uses the details in `.env`. If you have the client, this does the same:
 
 ```bash
-mysql -u root -p cpstl_ims < database/seed.sql
+mysql -u root -p < database/schema.sql
 ```
-
-The snapshot keeps its original dates. As time passes its Counter logins expire and open assignments go overdue. Use `db:reset` when you want demo data that starts today.
 
 All the database commands (run them in `backend/`):
 
 | Command | What it does |
 |---|---|
-| `npm run db:demo` | Builds the database and loads `database/seed.sql`. Deletes everything already in `cpstl_ims`. |
-| `npm run db:reset` | Builds the database and generates new demo data. Deletes everything already in `cpstl_ims`. |
-| `npm run db:setup` | Builds an empty database (just roles, permissions and settings). Also deletes existing data. |
-| `npm run db:seed` | Loads demo data into a database you've just set up. |
-| `npm run db:migrate` | Updates an existing database after you pull new code. Each file in `database/migrations/` runs once. It never deletes data and is safe to run any time. |
+| `npm run db:setup` | Builds the database from `schema.sql`. Deletes everything already in `cpstl_ims`. |
+| `npm run db:migrate` | Updates an existing database after you pull new code. Each new file in `database/migrations/` runs once. It never deletes data and is safe to run any time. |
 
-After a `git pull`, run `npm run db:migrate`. Don't use `db:reset` or `db:demo` on a database whose data you want to keep.
+After a `git pull`, run `npm run db:migrate`. Never run `db:setup` on a database whose data you want to keep.
 
 ## Running it
 
@@ -181,24 +173,17 @@ cd frontend
 npm run dev     # app on http://localhost:5173
 ```
 
-Open http://localhost:5173 and sign in with one of the demo accounts below. The frontend passes every `/api` request on to the backend at port 4000, so both have to be running.
+Open http://localhost:5173 and sign in as described below. The frontend passes every `/api` request on to the backend at port 4000, so both have to be running.
 
 When the backend is fine it just prints `CPSTL IMS API listening on http://localhost:4000` with no red errors. http://localhost:4000/api/health should show `{"ok":true,...}`.
 
-### Demo accounts
-
-These are created by `db:demo` and `db:reset`.
+### First sign-in
 
 | Role | Username | Password |
 |---|---|---|
 | Head (System Administrator) | `head` | `Cpstl@2026` |
-| Finance Manager | `fm.dilani` | `Cpstl@2026` |
-| Accountant | `acc.kasun` (3021, 3045), `acc.tharushi` (3045, 3050) | `Cpstl@2026` |
-| Branch Manager | `bm.nimali` (3021), `bm.ruwan` (3045), `bm.chaminda` (3050) | `Cpstl@2026` |
-| Stock Manager | `sm.lahiru` (3021) | `Cpstl@2026` |
-| Counter (temporary) | `counter_001` to `counter_005` | `Count@2026` |
 
-The demo data has one closed stock count at Plant 3045, one in progress at Plant 3021 (with overdue, scheduled, recount and approval work in it) and one draft at Plant 3050. Change or remove these accounts before the system is used for real.
+You're asked to choose a new password straight away. Then set things up in this order: locations and stores (Branches & stores), staff accounts, and the material list of each store (upload the Excel file).
 
 New accounts and password resets start with a default password, `Cpstl@2027`, and the person is asked to pick their own when they first sign in. The Head can change the default under Settings, then Passwords & logins.
 
@@ -228,7 +213,7 @@ Find the message you see, then follow the fix under it.
 
 **Why:** The database hasn't been created.
 
-**Fix:** Run `npm run db:reset` (or `db:setup`) in `backend/`.
+**Fix:** Run `npm run db:setup` in `backend/`.
 
 ### `Missing environment variable JWT_SECRET`
 
@@ -266,11 +251,11 @@ Find the message you see, then follow the fix under it.
 
 **Fix:** The real error is in the backend terminal; look it up in this table.
 
-### "Incorrect username or password" with a demo account
+### "Incorrect username or password" for `head` on a new database
 
-**Why:** The demo data wasn't loaded.
+**Why:** The database wasn't built from the current `schema.sql`, or the password was already changed at a first sign-in.
 
-**Fix:** Run `npm run db:demo`. This replaces all data.
+**Fix:** On a new, empty database, run `npm run db:setup`. This replaces all data, so never run it on a database that is in use.
 
 ## Building for production
 
@@ -285,9 +270,8 @@ Then open `http://<server>:4000`. For a real deployment, use a strong `JWT_SECRE
 ## Where things are
 
 ```text
-database/schema.sql          tables, constraints, triggers, roles, permissions, settings
-database/migrations/         changes for existing databases (npm run db:migrate)
-database/seed.sql            shared demo data (npm run db:demo)
+database/schema.sql          the whole database: tables, triggers, roles, permissions, settings, admin account
+database/migrations/         future changes for existing databases (npm run db:migrate); empty for now
 backend/src/services/        the counting rules (workflow.ts) and background jobs (scheduler.ts)
 backend/src/routes/          API endpoints
 backend/.env.example         template for backend/.env
@@ -299,16 +283,20 @@ project.md                   how the system works
 ## Rules the backend enforces
 
 - Finance runs every stock count: create it, pick the materials, give parts to Counters, check the counts, close it.
-- Nothing is divided automatically. Finance picks the materials for each Counter by hand; the screen only warns when a selection splits a rack.
-- Lists, assignments and exports keep the Rack & Bin order of the original sheet.
+- Materials are given to Counters by hand (whole racks, Shift-click ranges; the screen warns when a selection splits a rack) or with **Divide evenly**, which cuts the list into consecutive blocks whose sizes differ by at most one, so each Counter walks one stretch of racks.
+- Everything follows walking order: Rack & Bin, compared part by part with numbers as numbers (3 comes before 28), then material number. A partial Rack & Bin such as `28-K` comes after that rack's fully located materials, and materials with no Rack & Bin come last under "Unlocated". The lists, the Counter app and each Counter's count sheet all use the same order.
+- Each Counter's sheet says which stretch it covers, e.g. "AS-00016: 28-K-A-B to 30-K-B-C (45 items)".
+- In an uploaded material list, empty cells, spaces, `-` and `N/A` count as missing. A row needs a material number or a Rack & Bin; rows with neither are skipped with a message. Rows with only a Rack & Bin are kept and shown as "(no material number)".
 - A stock record (material + store + Rack & Bin) can be in only one open count at a time. Mat Codes are stored as text, so leading zeros and letters survive.
 - Counters never see the book balance.
 - A recount always goes to a different Counter. The number of attempts is a setting (2 or 3).
 - Entered counts and the activity log can't be changed or deleted.
-- A difference stays open until a recount matches, someone keeps the book balance and gives a reason, or a Branch Manager approves a change to the book balance. Whoever proposes a change can't approve it.
+- A difference stays open until a recount matches, someone keeps the book balance and gives a reason, or a Branch Manager approves a change to the book balance. Whoever proposes a change can't approve it, and a stock count can't close while a change is waiting for approval.
 - Accountants, Branch Managers and Stock Managers only see the branches they're linked to under Staff accounts. A stock count's Accountant has to be linked to its branch.
-- Material lists (Excel) are uploaded by Stock Managers and Branch Managers for their own stores, and by the Head and Finance Manager. Accountants don't upload.
+- Material lists (Excel) are uploaded by Stock Managers, Branch Managers and Accountants for their own branches, and by the Head and Finance Manager for any branch.
+- Material lists, count sheets and saved documents download as Excel or PDF.
 - Counter logins are temporary. They expire on their own and their history is kept. An Accountant asks for a password reset and the Finance Manager or Head approves it.
+- The System Administrator (`head`) account is shared, so it has no personal name anywhere in the system.
 - Every 30 seconds a background job starts scheduled assignments, sends deadline reminders, marks late work as overdue and expires Counter logins.
 
 ## Still to be confirmed by CPSTL

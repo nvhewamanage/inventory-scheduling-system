@@ -8,7 +8,7 @@ import { passwordRule } from './users';
 
 const r = Router();
 
-// ------------------------------------------------------------------ notifications (every signed-in user)
+// --- Notifications (every signed-in user) ---
 r.get('/notifications', async (req, res) => {
   const [rows, unread] = await Promise.all([
     q(
@@ -31,7 +31,7 @@ r.post('/notifications/read-all', async (req, res) => {
   res.json({ ok: true });
 });
 
-// ------------------------------------------------------------------ audit trail
+// --- Audit trail ---
 r.get('/audit', requirePerm('audit.view'), async (req, res) => {
   let where = '1=1';
   const params: unknown[] = [];
@@ -56,7 +56,7 @@ r.get('/audit', requirePerm('audit.view'), async (req, res) => {
   res.json({ rows, total: total.n, page, pageSize, actions: actions.map((a) => a.action) });
 });
 
-// ------------------------------------------------------------------ system configuration
+// --- System configuration ---
 r.get('/config', requirePerm('config.manage', 'session.view'), async (req, res) => {
   const rows = await q<any>(
     `SELECT c.config_key AS \`key\`, c.config_value AS value, c.value_type AS type, c.description, c.updated_at AS updatedAt, u.full_name AS updatedBy

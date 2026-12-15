@@ -22,12 +22,12 @@ export const NO_CODE_PREFIX = 'NO-CODE-';
 export const isNoCode = (matCode: string) => matCode.startsWith(NO_CODE_PREFIX);
 
 /**
- * Same description at the same place (plant, SLoc, Rack & Bin) gives the same marker,
- * so uploading the same sheet again updates the row instead of adding a copy,
- * and two different rows never overwrite each other.
+ * The same description at the same Rack & Bin gives the same marker, so uploading the sheet again
+ * (whether or not it has Plant/SLoc filled in) updates the row instead of adding a copy.
+ * Two such rows in one sheet are refused by the parser, so they never overwrite each other.
  */
-export function noCodeFor(description: string, place: string): string {
-  const key = `${description.trim().toUpperCase()}|${place.trim().toUpperCase()}`;
+export function noCodeFor(description: string, rackBin: string): string {
+  const key = `${description.trim().toUpperCase()}|${rackBin.trim().toUpperCase()}`;
   return NO_CODE_PREFIX + createHash('sha1').update(key).digest('hex').slice(0, 12).toUpperCase();
 }
 

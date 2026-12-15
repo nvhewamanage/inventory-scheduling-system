@@ -22,7 +22,7 @@ r.get('/default-password', requirePerm('user.manage', 'counter.issue', 'counter.
   res.json({ password: await defaultPassword() });
 });
 
-// ------------------------------------------------------------------ staff users
+// --- Staff users ---
 r.get('/users', requirePerm('user.manage'), async (req, res) => {
   const params: unknown[] = [];
   let where = '1=1';
@@ -126,7 +126,7 @@ r.post('/users/:id/reset-password', requirePerm('user.manage'), async (req, res)
   res.json({ temporaryPassword: password });
 });
 
-// ------------------------------------------------------------------ roles & permissions
+// --- Roles & permissions ---
 r.get('/roles', requirePerm('user.manage', 'role.manage'), async (_req, res) => {
   const roles = await q<any>(
     `SELECT r.role_id AS id, r.role_code AS code, r.role_name AS name, r.description,
@@ -166,7 +166,7 @@ r.put('/roles/:id/permissions', requirePerm('role.manage'), async (req, res) => 
   res.json({ ok: true });
 });
 
-// ------------------------------------------------------------------ counters (temporary accounts)
+// --- Counters (temporary accounts) ---
 r.get('/counters', requirePerm('counter.issue', 'assignment.manage', 'counter.reset.request', 'counter.reset.authorize'), async (req, res) => {
   const rows = await q<any>(
     `SELECT u.user_id AS id, u.username, u.full_name AS fullName, u.phone, u.status, u.last_login_at AS lastLoginAt, u.created_at AS createdAt,
@@ -234,7 +234,7 @@ r.post('/counters', requirePerm('counter.issue'), async (req, res) => {
   res.status(201).json({ ...result, usedDefault, temporaryPassword: usedDefault ? password : undefined, validFrom: from, validUntil: until });
 });
 
-/** Extend / re-issue the validity window (re-activates an expired Counter; history kept). */
+/** Extend or renew a Counter's login window. An expired Counter becomes active again; old windows stay in the history. */
 r.post('/counters/:id/credentials', requirePerm('counter.issue'), async (req, res) => {
   const b = parse(windowSchema, req.body);
   const { from, until } = await defaultWindow(b);
@@ -279,7 +279,7 @@ r.get('/counters/:id/history', requirePerm('counter.issue', 'assignment.manage')
   res.json({ credentials, assignments, resets });
 });
 
-// ------------------------------------------------------------------ counter password resets
+// --- Counter password resets ---
 r.get('/credential-resets', requirePerm('counter.reset.request', 'counter.reset.authorize'), async (req, res) => {
   const status = str(req.query.status);
   const rows = await q(
@@ -334,7 +334,7 @@ r.post('/credential-resets/:id/decide', requirePerm('counter.reset.authorize'), 
   res.json({ ok: true, temporaryPassword: password, username: cr.username });
 });
 
-/** Finance Manager / Head resetting directly: recorded as a self-authorized reset. */
+/** A Finance Manager or the Head resetting a password directly. It's recorded as a reset they approved themselves. */
 r.post('/counters/:id/reset-password', requirePerm('counter.reset.authorize'), async (req, res) => {
   const b = parse(z.object({ reason: z.string().trim().min(3).max(255) }), req.body);
   const id = Number(req.params.id);

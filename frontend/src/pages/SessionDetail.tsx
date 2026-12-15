@@ -87,7 +87,7 @@ function SessionActions({ s }: { s: any }) {
   );
 }
 
-// ------------------------------------------------------------------ Overview
+// --- Overview ---
 function Overview({ s }: { s: any }) {
   const st = s.stats;
   const done = st.verified + st.adjusted;
@@ -133,7 +133,7 @@ function Overview({ s }: { s: any }) {
   );
 }
 
-// ------------------------------------------------------------------ Materials
+// --- Materials ---
 function Materials({ s, open }: { s: any; open: boolean }) {
   const { can } = useAuth();
   const toast = useToast();
@@ -292,7 +292,7 @@ function AddMaterialsModal({ open, onClose, s }: { open: boolean; onClose: () =>
   );
 }
 
-// ------------------------------------------------------------------ Assignments
+// --- Assignments ---
 function AssignmentsTab({ s, open }: { s: any; open: boolean }) {
   const { can } = useAuth();
   const toast = useToast();
@@ -403,7 +403,7 @@ function EditAssignmentModal({ a, onClose }: { a: any; onClose: () => void }) {
   );
 }
 
-// ------------------------------------------------------------------ Recounts
+// --- Recounts ---
 function Recounts({ s, open }: { s: any; open: boolean }) {
   const { can } = useAuth();
   const toast = useToast();
@@ -448,7 +448,7 @@ function Recounts({ s, open }: { s: any; open: boolean }) {
 }
 
 
-// ------------------------------------------------------------------ Edit details (name, schedule, accountant)
+// --- Edit details (name, schedule, accountant) ---
 function EditSessionModal({ s, onClose }: { s: any; onClose: () => void }) {
   const toast = useToast();
   const refresh = useRefreshWorkflow();

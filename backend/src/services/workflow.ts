@@ -8,7 +8,7 @@ import { AuthUser, assertLocation } from '../middleware/auth';
 import { audit, notify, usersWithPermission } from '../utils/audit';
 import { getConfig, isMatch } from '../utils/config';
 import { badRequest, conflict, forbidden, notFound } from '../utils/http';
-import { compareWalk } from '../utils/walkOrder';
+import { compareWalk, isNoCode } from '../utils/walkOrder';
 
 type Actor = AuthUser;
 const OPEN_SESSION = ['DRAFT', 'ACTIVE', 'REVIEW'];
@@ -25,7 +25,7 @@ function assertOpen(s: any) {
   if (!OPEN_SESSION.includes(s.status)) throw conflict(`Session is ${s.status.toLowerCase()} and can no longer be changed`);
 }
 
-/** Recalculate DRAFT / ACTIVE / REVIEW from what is happening inside the session. */
+/** Work out whether the count is DRAFT, ACTIVE or REVIEW from what is going on inside it. */
 export async function refreshSessionStatus(conn: PoolConnection, sessionId: number) {
   const s = await one<any>('SELECT status, started_at FROM stock_count_sessions WHERE session_id = ?', [sessionId], conn);
   if (!s || !OPEN_SESSION.includes(s.status)) return;
@@ -68,14 +68,28 @@ export async function resequence(conn: PoolConnection, sessionId: number) {
       conn,
     );
   }
+  // Materials already given to Counters keep the same number, so the Counter app
+  // and the printed sheet of an assignment list them in the same order.
+  await exec(
+    `UPDATE assignment_items ai JOIN session_items si ON si.session_item_id = ai.session_item_id
+        SET ai.seq_no = si.seq_no WHERE si.session_id = ? AND ai.seq_no <> si.seq_no`,
+    [sessionId],
+    conn,
+  );
 }
 
+/** At start-up: put open counts in walking order. Nothing changes for counts already in order. */
 export async function resequenceOpenSessions() {
   const open = await q<any>(`SELECT session_id FROM stock_count_sessions WHERE status IN ('DRAFT','ACTIVE','REVIEW')`);
-  for (const s of open) await tx((conn) => resequence(conn, s.session_id));
+  for (const s of open) {
+    await tx(async (conn) => {
+      const locked = await lockSession(conn, s.session_id); // waits for any split or add in progress
+      if (OPEN_SESSION.includes(locked.status)) await resequence(conn, s.session_id);
+    });
+  }
 }
 
-// ------------------------------------------------------------------ sessions
+// --- Sessions ---
 export interface SessionInput {
   name: string;
   locationId: number;
@@ -218,7 +232,7 @@ export async function addSessionItems(user: Actor, sessionId: number, stockRecor
     assertOpen(s);
     const recs = await q<any>(
       `SELECT sr.stock_record_id, sr.sort_order, sr.book_balance, sr.unit_price, sr.status,
-              m.mat_code, sr.rack_bin, si.session_item_id AS other_item, ses.session_code AS other_session, ses.session_id AS other_session_id
+              m.mat_code, m.description, sr.rack_bin, si.session_item_id AS other_item, ses.session_code AS other_session, ses.session_id AS other_session_id
          FROM stock_records sr
          JOIN materials m ON m.material_id = sr.material_id
          JOIN session_stores ss ON ss.store_id = sr.store_id AND ss.session_id = ?
@@ -232,10 +246,14 @@ export async function addSessionItems(user: Actor, sessionId: number, stockRecor
     const conflicts = recs
       .filter((r) => r.other_item && r.other_session_id !== sessionId)
       .map((r) => ({ stockRecordId: r.stock_record_id, matCode: r.mat_code, rackBin: r.rack_bin, session: r.other_session }));
-    // Inactive records aren't counted (planning a count skips them too).
-    const inactive = recs.filter((r) => r.status !== 'ACTIVE');
-    if (inactive.length) throw badRequest(`${inactive.map((r) => r.mat_code).join(', ')} ${inactive.length === 1 ? 'is' : 'are'} inactive and can't be counted`);
+    // Inactive records aren't counted (planning a count skips them too). Only new ones matter:
+    // a material already in this or another count is skipped or reported as before.
     const fresh = recs.filter((r) => !r.other_item);
+    const inactive = fresh.filter((r) => r.status !== 'ACTIVE');
+    if (inactive.length) {
+      const names = inactive.map((r) => (isNoCode(r.mat_code) ? r.description : r.mat_code)).join(', ');
+      throw badRequest(`${names} ${inactive.length === 1 ? 'is' : 'are'} inactive and can't be counted`);
+    }
     if (fresh.length) {
       await conn.query(
         'INSERT INTO session_items (session_id, stock_record_id, seq_no, book_qty, unit_price, active_lock) VALUES ?',
@@ -288,7 +306,7 @@ export async function closeSession(user: Actor, sessionId: number) {
     if (cfg.close_requires_all_resolved && st.open_items > 0) {
       throw conflict(`${st.open_items} item(s) are not yet verified or resolved. Resolve them before closing the session.`);
     }
-    // Recounts nobody has been given yet die with the session.
+    // Recounts that were never given to a Counter are cancelled along with the count.
     await exec(
       `UPDATE recount_requests rr JOIN session_items si ON si.session_item_id = rr.session_item_id
           SET rr.status = 'CANCELLED' WHERE si.session_id = ? AND rr.status = 'PENDING'`,
@@ -332,7 +350,7 @@ export async function cancelSession(user: Actor, sessionId: number, reason: stri
   });
 }
 
-// ------------------------------------------------------------------ assignments
+// --- Assignments ---
 interface AssignmentInput {
   counterId: number;
   sessionItemIds: number[];
@@ -411,7 +429,7 @@ export async function splitAssignments(user: Actor, sessionId: number, input: { 
   return tx(async (conn) => {
     const s = await lockSession(conn, sessionId, user);
     assertOpen(s);
-    await resequence(conn, sessionId); // counts planned before walking order existed
+    await resequence(conn, sessionId); // in case the count was planned before walking order existed
     const items = await q<any>(
       `SELECT si.session_item_id FROM session_items si
          JOIN stock_records sr ON sr.stock_record_id = si.stock_record_id JOIN stores st ON st.store_id = sr.store_id
@@ -590,7 +608,7 @@ export async function activateNow(user: Actor, assignmentId: number) {
   });
 }
 
-// ------------------------------------------------------------------ counting (Counter)
+// --- Counting (Counter) ---
 async function counterAssignment(conn: PoolConnection, counter: Actor, assignmentId: number) {
   const a = await one<any>('SELECT * FROM count_assignments WHERE assignment_id = ? FOR UPDATE', [assignmentId], conn);
   if (!a || a.counter_id !== counter.id) throw notFound('Assignment');
@@ -690,7 +708,7 @@ export async function submitAssignment(counter: Actor, assignmentId: number) {
   });
 }
 
-// ------------------------------------------------------------------ review
+// --- Review ---
 async function itemsWithSession(conn: PoolConnection, user: Actor, ids: number[]) {
   const items = await q<any>(
     `SELECT si.*, s.location_id, s.status AS session_status, s.session_code

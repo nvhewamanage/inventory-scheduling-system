@@ -238,7 +238,12 @@ function UserModal({ u, onClose, roles, locations }: { u: any; onClose: () => vo
     onError: (e) => toast.err(e),
   });
   if (!u) return null;
-  const set = (k: string) => (e: any) => setF((x: any) => ({ ...x, [k]: e.target.value }));
+  const set = (k: string) => (e: any) => setF((x: any) => {
+    const next = { ...x, [k]: e.target.value };
+    // The admin's placeholder name must not become a real person's name when the role changes
+    if (k === 'roleCode' && x.roleCode === 'HEAD' && next.roleCode !== 'HEAD' && x.fullName === 'System Administrator') next.fullName = '';
+    return next;
+  });
   return (
     <Modal open onClose={onClose} title={u.id ? `Edit ${u.username}` : 'Add staff user'}
       footer={created ? <Button onClick={onClose}>Done</Button> : <><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} onClick={() => m.mutate()}>{u.id ? 'Save' : 'Create user'}</Button></>}>

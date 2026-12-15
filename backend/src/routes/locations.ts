@@ -53,7 +53,7 @@ r.put('/locations/:id', requirePerm('location.manage'), async (req, res) => {
   res.json({ ok: true });
 });
 
-// ------------------------------------------------------------------ stores
+// --- Stores ---
 r.get('/stores', requirePerm('location.view', 'session.view', 'material.view'), async (req, res) => {
   const sc = scopeSql(req.user!, 's.location_id');
   const params: unknown[] = [...sc.params];
