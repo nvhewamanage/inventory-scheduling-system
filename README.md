@@ -44,13 +44,6 @@ npm -v
 mysql --version   # only works if the MySQL client is on your PATH
 ```
 
-## Getting the code
-
-```bash
-git clone https://github.com/nvhewamanage/inventory-scheduling-system.git
-cd inventory-scheduling-system
-```
-
 ## Setting up backend/.env
 
 The `.env` file holds passwords, so it isn't in Git. Each computer makes its own copy from the example file.
