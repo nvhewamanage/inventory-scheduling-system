@@ -1,7 +1,8 @@
 /**
- * Creates the database and all tables from database/schema.sql.
- * Handles the DELIMITER directive used for triggers (a mysql-client feature).
- * WARNING: drops and recreates every table.
+ * Creates the database from database/schema.sql: all tables, roles, permissions, settings
+ * and the System Administrator account (no demo data).
+ * It understands DELIMITER (needed for the triggers), which normally only the mysql client does.
+ * Careful: it drops and recreates every table, so all data is lost.
  */
 import fs from 'fs';
 import path from 'path';
@@ -36,6 +37,7 @@ async function main() {
   for (const s of statements) await conn.query(s);
   await conn.end();
   console.log(`Database "${env.db.database}" created (${statements.length} statements).`);
+  console.log('Sign in as head with password Cpstl@2026. You will be asked to choose a new password.');
 }
 
 if (require.main === module) {

@@ -6,7 +6,7 @@ import { MaterialImport } from '../components/MaterialImport';
 import { Button, Empty, Loading, Modal, PageHeader, useToast } from '../components/ui';
 import { api, download, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fmtMoney, fmtNum } from '../lib/format';
+import { fmtMoney, fmtNum, matNo } from '../lib/format';
 import './BranchMaterials.css';
 
 /**
@@ -100,7 +100,7 @@ function StoreCard({ store, onOpen, onUpload }: { store: any; onOpen: () => void
   );
 }
 
-// ------------------------------------------------------------------ spreadsheet window
+// --- Spreadsheet window ---
 const COLUMNS: { key: string; label: string; num?: boolean; text?: boolean }[] = [
   { key: 'serNo', label: 'Ser#', num: true },
   { key: 'matCode', label: 'Mat Code', text: true },
@@ -124,6 +124,9 @@ const PAGE = 1000;
  */
 const cellText = (v: unknown, numeric?: boolean) => (v === null || v === undefined || v === '' ? '' : numeric ? String(Number(v)) : String(v));
 const isNumeric = (c: { num?: boolean; text?: boolean }) => !!c.num && !c.text;
+/** A cell as shown: rows uploaded without a material number show an empty Mat Code, as in the downloaded sheet. */
+const shown = (row: any, c: { key: string; num?: boolean; text?: boolean }) =>
+  cellText(c.key === 'matCode' && row && matNo(row.matCode) !== row.matCode ? '' : row?.[c.key], isNumeric(c));
 
 function SheetWindow({ store, onClose, onUpload }: { store: any; onClose: () => void; onUpload?: () => void }) {
   const toast = useToast();
@@ -143,7 +146,7 @@ function SheetWindow({ store, onClose, onUpload }: { store: any; onClose: () => 
   const fileName = store ? `${store.plant}_${store.sloc}.xlsx` : '';
 
   // row 1 is the header row, like the sheet; data starts at row 2
-  const value = (r: number, c: number) => (r === 1 ? COLUMNS[c].label : cellText(rows[r - 2]?.[COLUMNS[c].key], isNumeric(COLUMNS[c])));
+  const value = (r: number, c: number) => (r === 1 ? COLUMNS[c].label : shown(rows[r - 2], COLUMNS[c]));
   const sheetRow = (i: number) => (page - 1) * PAGE + i + 2;
 
   // keep the selected cell in view
@@ -209,7 +212,7 @@ function SheetWindow({ store, onClose, onUpload }: { store: any; onClose: () => 
                   <tr key={row.id}>
                     <th className={clsx('xl-rownum', cell.r === i + 2 && 'is-active')}>{sheetRow(i)}</th>
                     {COLUMNS.map((col, c) => {
-                      const v = cellText(row[col.key], isNumeric(col));
+                      const v = shown(row, col);
                       return (
                         <td key={col.key} data-cell={`${i + 2}-${c}`} onClick={() => setCell({ r: i + 2, c })}
                           className={clsx(isNumeric(col) ? 'is-number' : 'is-text', col.key === 'short' && v !== '' && Number(v) !== 0 && 'is-short', cell.r === i + 2 && cell.c === c && 'is-selected')}>

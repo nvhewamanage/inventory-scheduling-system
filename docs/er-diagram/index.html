@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>CPSTL IMS ER diagram</title>
+<meta name="claude:search" content="Entity-relationship diagram of the CPSTL inventory and stock counting database in Chen notation: entities as rectangles, relationships as diamonds with 1, N and M cardinalities, and attributes as ovals. An overview plus five detailed figures covering inventory, users and access, Counter logins and logging, stock counting, and the review of differences.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ecebe6);--paper:light-dark(#ffffff,#1a1a19);--soft:light-dark(#ecece8,#2a2a28);--plane:light-dark(#d8d8d4,#2e2e2c);--mute:light-dark(#55554f,#a9a8a1);--hi:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Hanken Grotesk','Segoe UI',Arial,sans-serif;overflow-x:clip}
+header,main,footer{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding-top:40px;padding-bottom:8px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:500;margin:0 0 12px}
+h1 mark{background:var(--hi);color:#111;padding:0 .12em}
+.lead{max-width:68ch;color:var(--mute);margin:0 0 20px}
+nav{display:flex;gap:6px 18px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--plane);border-bottom:1px solid var(--plane);font-size:15px}
+nav a{color:var(--ink);text-decoration:none;border-bottom:2px solid transparent}
+nav a:hover,nav a:focus-visible{border-color:currentColor;outline:none}
+.legend{background:var(--soft);padding:12px 16px;margin:20px 0 8px}
+.legend svg{width:100%;max-width:980px;height:auto;display:block}
+section{padding:36px 0 8px;border-bottom:1px solid var(--plane)}
+h2{font-size:24px;font-weight:500;margin:0 0 14px;line-height:1.2}
+figure{margin:0}
+.scroll{overflow-x:auto;background:var(--paper);border:1px solid var(--plane)}
+.scroll svg{display:block;width:100%;min-width:900px;height:auto}
+figcaption{max-width:75ch;color:var(--mute);font-size:15px;margin-top:10px}
+footer{padding-top:20px;padding-bottom:48px;color:var(--mute);font-size:14px}
+footer ul{padding-left:18px;margin:6px 0 0}
+html{scroll-padding-top:20px}
+</style></head><body>
+<header>
+<h1>CPSTL IMS <mark>ER diagram</mark></h1>
+<p class="lead">The database behind the inventory and stock counting system, in Chen notation: an overview of all 20 entities and how they relate, then five detailed figures with their attributes. Taken from <code>database/schema.sql</code>.</p>
+<nav class="scroll" style="border:0;background:none;overflow-x:auto"><a href="#overview">1. Overview</a><a href="#inventory">2. Organisation, inventory and documents</a><a href="#access">3. Users, roles and access</a><a href="#logins">4. Counter logins, notifications, activity log and settings</a><a href="#counting">5. Stock counting</a><a href="#review">6. Review</a></nav>
+<div class="legend"><svg viewBox="0 0 980 70" role="img" aria-label="Chen notation symbols used" font-family="'Hanken Grotesk', 'Segoe UI', Arial, sans-serif" fill="currentColor">
+<g stroke="currentColor" fill="var(--paper)">
+<rect x="6" y="16" width="96" height="36" stroke-width="1.8"/>
+<rect x="142" y="16" width="96" height="36" stroke-width="1.8" stroke-dasharray="6 4"/>
+<polygon points="280,34 330,12 380,34 330,56" fill="var(--soft)" stroke-width="1.4"/>
+<ellipse cx="460" cy="34" rx="52" ry="15"/>
+<ellipse cx="580" cy="34" rx="52" ry="15" stroke-dasharray="4 3"/>
+<line x1="660" y1="31" x2="740" y2="31" stroke-width="1.2"/><line x1="660" y1="37" x2="740" y2="37" stroke-width="1.2"/>
+</g>
+<g font-size="11" text-anchor="middle">
+<text x="54" y="38" font-weight="700">ENTITY</text><text x="190" y="38" font-weight="700">SEE OTHER FIG.</text>
+<text x="330" y="38" font-weight="700">RELATION</text>
+<text x="460" y="38" text-decoration="underline">key_attribute</text><text x="580" y="38">derived</text>
+<text x="700" y="64">total participation</text>
+<text x="820" y="30" font-weight="700" font-size="13">1   N   M</text><text x="820" y="50">cardinality</text>
+</g></svg></div>
+</header>
+<main><section id="overview"><h2>1. Overview: every entity and relationship</h2><figure><div class="scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1580 1150" role="img" aria-label="Overview: every entity and relationship" font-family="'Hanken Grotesk', 'Segoe UI', Arial, sans-serif" fill="currentColor">
+
+<g stroke="currentColor" stroke-width="1.2" fill="none">
+<line x1="430.0" y1="80.0" x2="270.0" y2="80.0"/>
+<line x1="110.0" y1="80.0" x2="270.0" y2="80.0"/>
+<line x1="430.0" y1="80.0" x2="595.0" y2="190.0"/>
+<line x1="761.4" y1="297.8" x2="596.4" y2="187.8"/>
+<line x1="758.6" y1="302.2" x2="593.6" y2="192.2"/>
+<line x1="760.0" y1="300.0" x2="760.0" y2="190.0"/>
+<line x1="760.0" y1="80.0" x2="760.0" y2="190.0"/>
+<line x1="760.0" y1="300.0" x2="945.0" y2="190.0"/>
+<line x1="1128.7" y1="77.8" x2="943.7" y2="187.8"/>
+<line x1="1131.3" y1="82.2" x2="946.3" y2="192.2"/>
+<line x1="760.0" y1="300.0" x2="430.0" y2="300.0"/>
+<line x1="110.0" y1="302.6" x2="430.0" y2="302.6"/>
+<line x1="110.0" y1="297.4" x2="430.0" y2="297.4"/>
+<line x1="760.0" y1="300.0" x2="945.0" y2="300.0"/>
+<line x1="1130.0" y1="297.4" x2="945.0" y2="297.4"/>
+<line x1="1130.0" y1="302.6" x2="945.0" y2="302.6"/>
+<line x1="760.0" y1="300.0" x2="430.0" y2="405.0"/>
+<line x1="110.0" y1="470.0" x2="430.0" y2="405.0"/>
+<line x1="760.0" y1="300.0" x2="760.0" y2="430.0"/>
+<line x1="760.0" y1="560.0" x2="760.0" y2="430.0"/>
+<line x1="760.0" y1="300.0" x2="945.0" y2="430.0"/>
+<line x1="1130.0" y1="560.0" x2="945.0" y2="430.0"/>
+<line x1="760.0" y1="300.0" x2="1300.0" y2="430.0"/>
+<line x1="1471.6" y1="557.9" x2="1301.6" y2="427.9"/>
+<line x1="1468.4" y1="562.1" x2="1298.4" y2="432.1"/>
+<line x1="760.0" y1="300.0" x2="430.0" y2="545.0"/>
+<line x1="110.9" y1="662.4" x2="430.9" y2="547.4"/>
+<line x1="109.1" y1="657.6" x2="429.1" y2="542.6"/>
+<line x1="760.0" y1="560.0" x2="945.0" y2="560.0"/>
+<line x1="1130.0" y1="557.4" x2="945.0" y2="557.4"/>
+<line x1="1130.0" y1="562.6" x2="945.0" y2="562.6"/>
+<line x1="1130.0" y1="560.0" x2="1300.0" y2="560.0"/>
+<line x1="1470.0" y1="557.4" x2="1300.0" y2="557.4"/>
+<line x1="1470.0" y1="562.6" x2="1300.0" y2="562.6"/>
+<line x1="760.0" y1="560.0" x2="595.0" y2="630.0"/>
+<line x1="431.0" y1="702.4" x2="596.0" y2="632.4"/>
+<line x1="429.0" y1="697.6" x2="594.0" y2="627.6"/>
+<line x1="1128.4" y1="557.9" x2="943.4" y2="697.9"/>
+<line x1="1131.6" y1="562.1" x2="946.6" y2="702.1"/>
+<line x1="430.0" y1="700.0" x2="945.0" y2="700.0"/>
+<line x1="1130.0" y1="560.0" x2="1130.0" y2="730.0"/>
+<line x1="1132.6" y1="900.0" x2="1132.6" y2="730.0"/>
+<line x1="1127.4" y1="900.0" x2="1127.4" y2="730.0"/>
+<line x1="1468.2" y1="558.2" x2="1298.2" y2="728.2"/>
+<line x1="1471.8" y1="561.8" x2="1301.8" y2="731.8"/>
+<line x1="1130.0" y1="900.0" x2="1300.0" y2="730.0"/>
+<line x1="1470.0" y1="560.0" x2="1470.0" y2="730.0"/>
+<line x1="1472.6" y1="900.0" x2="1472.6" y2="730.0"/>
+<line x1="1467.4" y1="900.0" x2="1467.4" y2="730.0"/>
+<line x1="108.4" y1="662.1" x2="268.4" y2="782.1"/>
+<line x1="111.6" y1="657.9" x2="271.6" y2="777.9"/>
+<line x1="430.0" y1="900.0" x2="270.0" y2="780.0"/>
+<line x1="430.0" y1="700.0" x2="430.0" y2="800.0"/>
+<line x1="432.6" y1="900.0" x2="432.6" y2="800.0"/>
+<line x1="427.4" y1="900.0" x2="427.4" y2="800.0"/>
+<line x1="110.0" y1="900.0" x2="270.0" y2="900.0"/>
+<line x1="430.0" y1="897.4" x2="270.0" y2="897.4"/>
+<line x1="430.0" y1="902.6" x2="270.0" y2="902.6"/>
+<line x1="430.0" y1="900.0" x2="760.0" y2="900.0"/>
+<line x1="1130.0" y1="897.4" x2="760.0" y2="897.4"/>
+<line x1="1130.0" y1="902.6" x2="760.0" y2="902.6"/>
+<line x1="1130.0" y1="900.0" x2="1300.0" y2="900.0"/>
+<line x1="1470.0" y1="897.4" x2="1300.0" y2="897.4"/>
+<line x1="1470.0" y1="902.6" x2="1300.0" y2="902.6"/>
+<line x1="1130.0" y1="900.0" x2="945.0" y2="995.0"/>
+<line x1="761.2" y1="1092.3" x2="946.2" y2="997.3"/>
+<line x1="758.8" y1="1087.7" x2="943.8" y2="992.7"/>
+<line x1="1130.0" y1="900.0" x2="1130.0" y2="995.0"/>
+<line x1="1132.6" y1="1090.0" x2="1132.6" y2="995.0"/>
+<line x1="1127.4" y1="1090.0" x2="1127.4" y2="995.0"/>
+<line x1="1130.0" y1="1090.0" x2="1300.0" y2="1090.0"/>
+<line x1="1470.0" y1="1087.4" x2="1300.0" y2="1087.4"/>
+<line x1="1470.0" y1="1092.6" x2="1300.0" y2="1092.6"/>
+</g>
+<polygon points="214.0,80 270,50 326.0,80 270,110" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="533.0,190 595,160 657.0,190 595,220" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="702.5,190 760,160 817.5,190 760,220" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="878.5,190 945,160 1011.5,190 945,220" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="368.0,300 430,270 492.0,300 430,330" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="883.0,300 945,270 1007.0,300 945,330" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="368.0,405 430,375 492.0,405 430,435" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="698.0,430 760,400 822.0,430 760,460" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="865.0,430 945,400 1025.0,430 945,460" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1244.0,430 1300,400 1356.0,430 1300,460" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="368.0,545 430,515 492.0,545 430,575" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="887.5,560 945,530 1002.5,560 945,590" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1229.0,560 1300,530 1371.0,560 1300,590" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="539.0,630 595,600 651.0,630 595,660" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="889.0,700 945,670 1001.0,700 945,730" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1068.0,730 1130,700 1192.0,730 1130,760" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1238.0,730 1300,700 1362.0,730 1300,760" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1408.0,730 1470,700 1532.0,730 1470,760" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="214.0,780 270,750 326.0,780 270,810" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="374.0,800 430,770 486.0,800 430,830" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="199.0,900 270,870 341.0,900 270,930" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="684.5,900 760,870 835.5,900 760,930" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1242.5,900 1300,870 1357.5,900 1300,930" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="874.0,995 945,965 1016.0,995 945,1025" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1074.0,995 1130,965 1186.0,995 1130,1025" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1244.0,1090 1300,1060 1356.0,1090 1300,1120" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<rect x="51.0" y="59.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="371.0" y="59.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="692.7" y="59.0" width="134.6" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1042.2" y="59.0" width="175.6" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="46.8" y="279.0" width="126.4" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="701.0" y="279.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1050.4" y="279.0" width="159.2" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="51.0" y="449.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="701.0" y="539.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1038.1" y="539.0" width="183.8" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1390.4" y="539.0" width="159.2" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="30.4" y="639.0" width="159.2" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="371.0" y="679.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="51.0" y="879.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="366.8" y="879.0" width="126.4" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1066.8" y="879.0" width="126.4" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1410.9" y="879.0" width="118.2" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="684.5" y="1069.0" width="151.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1070.9" y="1069.0" width="118.2" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1411.0" y="1069.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<text x="270" y="84" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">GRANTS</text>
+<text x="595" y="194" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">HAS ROLE</text>
+<text x="760" y="194" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">UPDATES</text>
+<text x="945" y="194" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">HAS LOGIN</text>
+<text x="430" y="304" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">RECEIVES</text>
+<text x="945" y="304" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">CONCERNS</text>
+<text x="430" y="409" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">PERFORMS</text>
+<text x="760" y="434" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">WORKS AT</text>
+<text x="945" y="434" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">IN CHARGE OF</text>
+<text x="1300" y="434" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">COUNTS</text>
+<text x="430" y="549" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">REQUESTS</text>
+<text x="945" y="564" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">HELD AT</text>
+<text x="1300" y="564" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">SPLIT INTO</text>
+<text x="595" y="634" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">HAS</text>
+<text x="945" y="704" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">COVERS</text>
+<text x="1130" y="734" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">CONTAINS</text>
+<text x="1300" y="734" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">INCLUDES</text>
+<text x="1470" y="734" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">PRODUCES</text>
+<text x="270" y="784" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">LISTS</text>
+<text x="430" y="804" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">HOLDS</text>
+<text x="270" y="904" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">STOCKED AS</text>
+<text x="760" y="904" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">SELECTED AS</text>
+<text x="1300" y="904" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">RECORDS</text>
+<text x="945" y="999" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">RECOUNT OF</text>
+<text x="1130" y="999" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">RAISES</text>
+<text x="1300" y="1094" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">NEEDS</text>
+<text x="110" y="84.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">PERMISSION</text>
+<text x="430" y="84.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">ROLE</text>
+<text x="760" y="84.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">SYSTEM CONFIG</text>
+<text x="1130" y="84.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">COUNTER CREDENTIAL</text>
+<text x="110" y="304.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">NOTIFICATION</text>
+<text x="760" y="304.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">USER</text>
+<text x="1130" y="304.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">CREDENTIAL RESET</text>
+<text x="110" y="474.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">AUDIT LOG</text>
+<text x="760" y="564.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">LOCATION</text>
+<text x="1130" y="564.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">STOCK COUNT SESSION</text>
+<text x="1470" y="564.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">COUNT ASSIGNMENT</text>
+<text x="110" y="664.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">DOCUMENT REQUEST</text>
+<text x="430" y="704.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">STORE</text>
+<text x="110" y="904.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">MATERIAL</text>
+<text x="430" y="904.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">STOCK RECORD</text>
+<text x="1130" y="904.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">SESSION ITEM</text>
+<text x="1470" y="904.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">COUNT ENTRY</text>
+<text x="760" y="1094.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">RECOUNT REQUEST</text>
+<text x="1130" y="1094.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">DISCREPANCY</text>
+<text x="1470" y="1094.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">APPROVAL</text>
+<text x="349.0" y="72.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">M</text>
+<text x="191.0" y="72.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="486.5" y="107.7" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="716.9" y="261.3" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="772.0" y="261.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="772.0" y="127.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="808.1" y="261.9" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1069.6" y="106.4" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="679.0" y="292.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="195.2" y="292.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="841.0" y="292.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1028.4" y="292.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="676.4" y="318.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="188.2" y="446.4" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="772.0" y="347.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">M</text>
+<text x="772.0" y="521.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="814.8" y="328.3" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1089.0" y="521.0" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="843.2" y="312.2" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1432.4" y="520.6" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="706.9" y="329.0" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="185.1" y="624.8" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="841.0" y="552.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1016.1" y="552.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1243.9" y="552.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1368.4" y="552.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="685.6" y="583.0" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="495.1" y="663.9" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1077.5" y="589.2" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">M</text>
+<text x="511.0" y="692.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1142.0" y="607.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1142.0" y="861.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1425.0" y="592.6" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">M</text>
+<text x="1158.1" y="859.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1482.0" y="607.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1482.0" y="861.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="162.8" y="689.1" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">M</text>
+<text x="391.6" y="860.7" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="442.0" y="747.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="442.0" y="861.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="191.0" y="892.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="344.8" y="892.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="515.2" y="892.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1044.8" y="892.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1215.2" y="892.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1388.9" y="892.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1064.1" y="924.9" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="815.0" y="1052.8" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1142.0" y="947.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1142.0" y="1051.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1211.1" y="1082.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1389.0" y="1082.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+</svg></div><figcaption>Every entity and the main relationships between them. The many links that only record who did something (who created, issued, verified, closed or decided) are left out here and shown in the detailed figures. Attributes are in the detailed figures.</figcaption></figure></section><section id="inventory"><h2>2. Organisation, inventory and documents</h2><figure><div class="scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 900" role="img" aria-label="Organisation, inventory and documents" font-family="'Hanken Grotesk', 'Segoe UI', Arial, sans-serif" fill="currentColor">
+
+<g stroke="currentColor" stroke-width="1.2" fill="none">
+<line x1="330.0" y1="250.0" x2="289.9" y2="399.7"/>
+<line x1="330.0" y1="250.0" x2="198.6" y2="332.1"/>
+<line x1="330.0" y1="250.0" x2="177.8" y2="220.4"/>
+<line x1="330.0" y1="250.0" x2="238.9" y2="124.6"/>
+<line x1="330.0" y1="250.0" x2="348.9" y2="96.2"/>
+<line x1="330.0" y1="250.0" x2="448.7" y2="150.4"/>
+<line x1="760.0" y1="250.0" x2="647.4" y2="185.0"/>
+<line x1="760.0" y1="250.0" x2="701.8" y2="74.4"/>
+<line x1="760.0" y1="250.0" x2="811.5" y2="130.6"/>
+<line x1="760.0" y1="250.0" x2="927.7" y2="171.8"/>
+<line x1="760.0" y1="640.0" x2="885.6" y2="673.6"/>
+<line x1="760.0" y1="640.0" x2="928.5" y2="781.4"/>
+<line x1="760.0" y1="640.0" x2="814.9" y2="757.8"/>
+<line x1="760.0" y1="640.0" x2="760.0" y2="860.0"/>
+<line x1="760.0" y1="640.0" x2="705.1" y2="757.8"/>
+<line x1="760.0" y1="640.0" x2="591.5" y2="781.4"/>
+<line x1="760.0" y1="640.0" x2="634.4" y2="673.6"/>
+<line x1="330.0" y1="640.0" x2="278.7" y2="781.0"/>
+<line x1="330.0" y1="640.0" x2="192.3" y2="699.4"/>
+<line x1="330.0" y1="640.0" x2="192.3" y2="580.6"/>
+<line x1="330.0" y1="640.0" x2="278.7" y2="499.0"/>
+<line x1="1200.0" y1="640.0" x2="1287.5" y2="488.4"/>
+<line x1="1200.0" y1="640.0" x2="1374.5" y2="532.4"/>
+<line x1="1200.0" y1="640.0" x2="1374.7" y2="629.8"/>
+<line x1="1200.0" y1="640.0" x2="1385.8" y2="726.6"/>
+<line x1="1200.0" y1="640.0" x2="1304.5" y2="780.4"/>
+<line x1="1200.0" y1="640.0" x2="1229.7" y2="842.8"/>
+<line x1="1200.0" y1="640.0" x2="1140.1" y2="804.4"/>
+<line x1="1200.0" y1="250.0" x2="1257.5" y2="150.4"/>
+<line x1="330.0" y1="250.0" x2="545.0" y2="250.0"/>
+<line x1="760.0" y1="247.4" x2="545.0" y2="247.4"/>
+<line x1="760.0" y1="252.6" x2="545.0" y2="252.6"/>
+<line x1="760.0" y1="250.0" x2="760.0" y2="445.0"/>
+<line x1="762.6" y1="640.0" x2="762.6" y2="445.0"/>
+<line x1="757.4" y1="640.0" x2="757.4" y2="445.0"/>
+<line x1="330.0" y1="640.0" x2="545.0" y2="640.0"/>
+<line x1="760.0" y1="637.4" x2="545.0" y2="637.4"/>
+<line x1="760.0" y1="642.6" x2="545.0" y2="642.6"/>
+<line x1="1200.0" y1="637.4" x2="980.0" y2="637.4"/>
+<line x1="1200.0" y1="642.6" x2="980.0" y2="642.6"/>
+<line x1="760.0" y1="640.0" x2="980.0" y2="640.0"/>
+<line x1="1200.0" y1="250.0" x2="1200.0" y2="445.0"/>
+<line x1="1202.6" y1="640.0" x2="1202.6" y2="445.0"/>
+<line x1="1197.4" y1="640.0" x2="1197.4" y2="445.0"/>
+</g>
+<polygon points="489.0,250 545,220 601.0,250 545,280" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="704.0,445 760,415 816.0,445 760,475" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="474.0,640 545,610 616.0,640 545,670" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="924.0,640 980,610 1036.0,640 980,670" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1138.0,445 1200,415 1262.0,445 1200,475" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<rect x="271.0" y="229.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="701.0" y="229.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1141.0" y="229.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="271.0" y="619.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="696.8" y="619.0" width="126.4" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1120.4" y="619.0" width="159.2" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<ellipse cx="289.9" cy="399.7" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="198.6" cy="332.1" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="177.8" cy="220.4" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="238.9" cy="124.6" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="348.9" cy="96.2" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="448.7" cy="150.4" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="647.4" cy="185.0" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="701.8" cy="74.4" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="811.5" cy="130.6" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="927.7" cy="171.8" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="885.6" cy="673.6" rx="68.2" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="928.5" cy="781.4" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="814.9" cy="757.8" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="760.0" cy="860.0" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="705.1" cy="757.8" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="591.5" cy="781.4" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="634.4" cy="673.6" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="278.7" cy="781.0" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="192.3" cy="699.4" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="192.3" cy="580.6" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="278.7" cy="499.0" rx="29.2" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1287.5" cy="488.4" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1374.5" cy="532.4" rx="32.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1374.7" cy="629.8" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1385.8" cy="726.6" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1304.5" cy="780.4" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1229.7" cy="842.8" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1140.1" cy="804.4" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1257.5" cy="150.4" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<text x="545" y="254" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">HAS</text>
+<text x="760" y="449" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">HOLDS</text>
+<text x="545" y="644" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">STOCKED AS</text>
+<text x="980" y="644" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">LISTS</text>
+<text x="1200" y="449" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">REQUESTS</text>
+<text x="330" y="254.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">LOCATION</text>
+<text x="760" y="254.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">STORE</text>
+<text x="1200" y="254.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">USER</text>
+<text x="330" y="644.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">MATERIAL</text>
+<text x="760" y="644.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">STOCK RECORD</text>
+<text x="1200" y="644.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">DOCUMENT REQUEST</text>
+<text x="289.9" y="403.7" text-anchor="middle" font-size="11">location_id</text>
+<line x1="259.6" y1="406.2" x2="320.1" y2="406.2" stroke="currentColor" stroke-width="1"/>
+<text x="198.6" y="336.1" text-anchor="middle" font-size="11">location_code</text>
+<text x="177.8" y="224.4" text-anchor="middle" font-size="11">location_name</text>
+<text x="238.9" y="128.6" text-anchor="middle" font-size="11">location_type</text>
+<text x="348.9" y="100.2" text-anchor="middle" font-size="11">address</text>
+<text x="448.7" y="154.4" text-anchor="middle" font-size="11">status</text>
+<text x="647.4" y="189.0" text-anchor="middle" font-size="11">store_id</text>
+<line x1="625.4" y1="191.5" x2="669.4" y2="191.5" stroke="currentColor" stroke-width="1"/>
+<text x="701.8" y="78.4" text-anchor="middle" font-size="11">sloc_code</text>
+<text x="811.5" y="134.6" text-anchor="middle" font-size="11">store_name</text>
+<text x="927.7" y="175.8" text-anchor="middle" font-size="11">status</text>
+<text x="885.6" y="677.6" text-anchor="middle" font-size="11">stock_record_id</text>
+<line x1="844.3" y1="680.1" x2="926.8" y2="680.1" stroke="currentColor" stroke-width="1"/>
+<text x="928.5" y="785.4" text-anchor="middle" font-size="11">ser_no</text>
+<text x="814.9" y="761.8" text-anchor="middle" font-size="11">rack_bin</text>
+<text x="760.0" y="864.0" text-anchor="middle" font-size="11">sort_order</text>
+<text x="705.1" y="761.8" text-anchor="middle" font-size="11">book_balance</text>
+<text x="591.5" y="785.4" text-anchor="middle" font-size="11">unit_price</text>
+<text x="634.4" y="677.6" text-anchor="middle" font-size="11">status</text>
+<text x="278.7" y="785.0" text-anchor="middle" font-size="11">material_id</text>
+<line x1="248.4" y1="787.5" x2="308.9" y2="787.5" stroke="currentColor" stroke-width="1"/>
+<text x="192.3" y="703.4" text-anchor="middle" font-size="11">mat_code</text>
+<text x="192.3" y="584.6" text-anchor="middle" font-size="11">description</text>
+<text x="278.7" y="503.0" text-anchor="middle" font-size="11">unit</text>
+<text x="1287.5" y="492.4" text-anchor="middle" font-size="11">request_id</text>
+<line x1="1260.0" y1="494.9" x2="1315.0" y2="494.9" stroke="currentColor" stroke-width="1"/>
+<text x="1374.5" y="536.4" text-anchor="middle" font-size="11">title</text>
+<text x="1374.7" y="633.8" text-anchor="middle" font-size="11">output_format</text>
+<text x="1385.8" y="730.6" text-anchor="middle" font-size="11">file_name</text>
+<text x="1304.5" y="784.4" text-anchor="middle" font-size="11">item_count</text>
+<text x="1229.7" y="846.8" text-anchor="middle" font-size="11">filters</text>
+<text x="1140.1" y="808.4" text-anchor="middle" font-size="11">requested_at</text>
+<text x="1257.5" y="154.4" text-anchor="middle" font-size="11">user_id</text>
+<line x1="1238.2" y1="156.9" x2="1276.8" y2="156.9" stroke="currentColor" stroke-width="1"/>
+<text x="411.0" y="242.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="679.0" y="242.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="772.0" y="297.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="772.0" y="601.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="411.0" y="632.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="674.8" y="632.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1098.4" y="632.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">M</text>
+<text x="845.2" y="632.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1212.0" y="297.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1212.0" y="601.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+</svg></div><figcaption>A store belongs to one location (Plant, Branch or Depot). A stock record is one material in one store at one Rack &amp; Bin, so the same Mat Code can appear in several stores. A saved document lists the stock records it was made from.</figcaption></figure></section><section id="access"><h2>3. Users, roles and access</h2><figure><div class="scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1100" role="img" aria-label="Users, roles and access" font-family="'Hanken Grotesk', 'Segoe UI', Arial, sans-serif" fill="currentColor">
+
+<g stroke="currentColor" stroke-width="1.2" fill="none">
+<line x1="760.0" y1="100.0" x2="910.0" y2="100.0"/>
+<line x1="300.0" y1="530.0" x2="230.0" y2="651.2"/>
+<line x1="300.0" y1="530.0" x2="160.0" y2="530.0"/>
+<line x1="300.0" y1="530.0" x2="230.0" y2="408.8"/>
+<line x1="300.0" y1="530.0" x2="370.0" y2="408.8"/>
+<line x1="300.0" y1="910.0" x2="431.6" y2="957.9"/>
+<line x1="300.0" y1="910.0" x2="324.3" y2="1047.9"/>
+<line x1="300.0" y1="910.0" x2="192.8" y2="1000.0"/>
+<line x1="300.0" y1="910.0" x2="168.4" y2="862.1"/>
+<line x1="760.0" y1="530.0" x2="605.0" y2="473.6"/>
+<line x1="760.0" y1="530.0" x2="622.1" y2="392.1"/>
+<line x1="760.0" y1="530.0" x2="703.6" y2="375.0"/>
+<line x1="760.0" y1="530.0" x2="816.4" y2="375.0"/>
+<line x1="760.0" y1="530.0" x2="897.9" y2="392.1"/>
+<line x1="760.0" y1="530.0" x2="915.0" y2="473.6"/>
+<line x1="760.0" y1="530.0" x2="898.6" y2="610.0"/>
+<line x1="760.0" y1="530.0" x2="875.0" y2="729.2"/>
+<line x1="760.0" y1="530.0" x2="760.0" y2="690.0"/>
+<line x1="760.0" y1="530.0" x2="645.0" y2="729.2"/>
+<line x1="760.0" y1="530.0" x2="621.4" y2="610.0"/>
+<line x1="760.0" y1="530.0" x2="760.0" y2="250.0"/>
+<line x1="760.0" y1="100.0" x2="760.0" y2="250.0"/>
+<line x1="300.0" y1="530.0" x2="530.0" y2="530.0"/>
+<line x1="760.0" y1="527.4" x2="530.0" y2="527.4"/>
+<line x1="760.0" y1="532.6" x2="530.0" y2="532.6"/>
+<line x1="300.0" y1="530.0" x2="300.0" y2="720.0"/>
+<line x1="300.0" y1="910.0" x2="300.0" y2="720.0"/>
+<line x1="820.0" y1="517.0" x2="1080.0" y2="530.0"/>
+<line x1="820.0" y1="543.0" x2="1080.0" y2="530.0"/>
+</g>
+<polygon points="698.0,250 760,220 822.0,250 760,280" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="468.0,530 530,500 592.0,530 530,560" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="244.0,720 300,690 356.0,720 300,750" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1022.5,530 1080,500 1137.5,530 1080,560" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<rect x="701.0" y="79.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="241.0" y="509.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="701.0" y="509.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="241.0" y="889.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<ellipse cx="910.0" cy="100.0" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="230.0" cy="651.2" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="160.0" cy="530.0" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="230.0" cy="408.8" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="370.0" cy="408.8" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="431.6" cy="957.9" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="324.3" cy="1047.9" rx="68.2" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="192.8" cy="1000.0" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="168.4" cy="862.1" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="605.0" cy="473.6" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="622.1" cy="392.1" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="703.6" cy="375.0" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="816.4" cy="375.0" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="897.9" cy="392.1" rx="32.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="915.0" cy="473.6" rx="32.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="898.6" cy="610.0" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="875.0" cy="729.2" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="760.0" cy="690.0" rx="64.7" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="645.0" cy="729.2" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="621.4" cy="610.0" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<text x="760" y="254" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">WORKS AT</text>
+<text x="530" y="534" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">HAS ROLE</text>
+<text x="300" y="724" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">GRANTS</text>
+<text x="1080" y="534" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">CREATES</text>
+<text x="760" y="104.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">LOCATION</text>
+<text x="300" y="534.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">ROLE</text>
+<text x="760" y="534.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">USER</text>
+<text x="300" y="914.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">PERMISSION</text>
+<text x="910.0" y="104.0" text-anchor="middle" font-size="11">location_id</text>
+<line x1="879.8" y1="106.5" x2="940.2" y2="106.5" stroke="currentColor" stroke-width="1"/>
+<text x="230.0" y="655.2" text-anchor="middle" font-size="11">role_id</text>
+<line x1="210.8" y1="657.7" x2="249.3" y2="657.7" stroke="currentColor" stroke-width="1"/>
+<text x="160.0" y="534.0" text-anchor="middle" font-size="11">role_code</text>
+<text x="230.0" y="412.8" text-anchor="middle" font-size="11">role_name</text>
+<text x="370.0" y="412.8" text-anchor="middle" font-size="11">description</text>
+<text x="431.6" y="961.9" text-anchor="middle" font-size="11">permission_id</text>
+<line x1="395.8" y1="964.4" x2="467.3" y2="964.4" stroke="currentColor" stroke-width="1"/>
+<text x="324.3" y="1051.9" text-anchor="middle" font-size="11">permission_code</text>
+<text x="192.8" y="1004.0" text-anchor="middle" font-size="11">module</text>
+<text x="168.4" y="866.1" text-anchor="middle" font-size="11">description</text>
+<text x="605.0" y="477.6" text-anchor="middle" font-size="11">user_id</text>
+<line x1="585.7" y1="480.1" x2="624.2" y2="480.1" stroke="currentColor" stroke-width="1"/>
+<text x="622.1" y="396.1" text-anchor="middle" font-size="11">username</text>
+<text x="703.6" y="379.0" text-anchor="middle" font-size="11">full_name</text>
+<text x="816.4" y="379.0" text-anchor="middle" font-size="11">designation</text>
+<text x="897.9" y="396.1" text-anchor="middle" font-size="11">phone</text>
+<text x="915.0" y="477.6" text-anchor="middle" font-size="11">email</text>
+<text x="898.6" y="614.0" text-anchor="middle" font-size="11">password_hash</text>
+<text x="875.0" y="733.2" text-anchor="middle" font-size="11">is_temporary</text>
+<text x="760.0" y="694.0" text-anchor="middle" font-size="11">must_change_pw</text>
+<text x="645.0" y="733.2" text-anchor="middle" font-size="11">status</text>
+<text x="621.4" y="614.0" text-anchor="middle" font-size="11">last_login_at</text>
+<text x="772.0" y="491.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">M</text>
+<text x="772.0" y="147.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="381.0" y="522.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="679.0" y="522.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="312.0" y="577.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">M</text>
+<text x="312.0" y="871.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="842.6" y="510.6" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="841.4" y="534.4" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+</svg></div><figcaption>Each user has one role, and a role grants many permissions. Accountants, Branch Managers and Stock Managers only see the locations they work at. CREATES is recursive: one user (the creator) creates many others; the System Administrator creates staff, Finance creates Counters.</figcaption></figure></section><section id="logins"><h2>4. Counter logins, notifications, activity log and settings</h2><figure><div class="scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1520 1110" role="img" aria-label="Counter logins, notifications, activity log and settings" font-family="'Hanken Grotesk', 'Segoe UI', Arial, sans-serif" fill="currentColor">
+
+<g stroke="currentColor" stroke-width="1.2" fill="none">
+<line x1="740.0" y1="510.0" x2="679.1" y2="607.5"/>
+<line x1="240.0" y1="250.0" x2="176.6" y2="385.9"/>
+<line x1="240.0" y1="250.0" x2="75.6" y2="323.2"/>
+<line x1="240.0" y1="250.0" x2="96.6" y2="206.1"/>
+<line x1="240.0" y1="250.0" x2="144.6" y2="97.4"/>
+<line x1="240.0" y1="250.0" x2="263.5" y2="101.8"/>
+<line x1="240.0" y1="250.0" x2="377.9" y2="134.3"/>
+<line x1="260.0" y1="820.0" x2="362.8" y2="942.6"/>
+<line x1="260.0" y1="820.0" x2="291.9" y2="1027.6"/>
+<line x1="260.0" y1="820.0" x2="198.8" y2="967.8"/>
+<line x1="260.0" y1="820.0" x2="90.6" y2="944.2"/>
+<line x1="260.0" y1="820.0" x2="100.6" y2="833.9"/>
+<line x1="260.0" y1="820.0" x2="71.7" y2="727.1"/>
+<line x1="260.0" y1="820.0" x2="174.0" y2="685.1"/>
+<line x1="260.0" y1="820.0" x2="255.4" y2="610.0"/>
+<line x1="260.0" y1="820.0" x2="340.0" y2="681.4"/>
+<line x1="740.0" y1="900.0" x2="863.1" y2="921.7"/>
+<line x1="740.0" y1="900.0" x2="862.1" y2="1045.5"/>
+<line x1="740.0" y1="900.0" x2="740.0" y2="1025.0"/>
+<line x1="740.0" y1="900.0" x2="617.9" y2="1045.5"/>
+<line x1="740.0" y1="900.0" x2="616.9" y2="921.7"/>
+<line x1="1220.0" y1="250.0" x2="1134.0" y2="127.1"/>
+<line x1="1220.0" y1="250.0" x2="1226.8" y2="55.1"/>
+<line x1="1220.0" y1="250.0" x2="1314.4" y2="133.4"/>
+<line x1="1220.0" y1="250.0" x2="1409.2" y2="202.8"/>
+<line x1="1220.0" y1="250.0" x2="1358.1" y2="308.6"/>
+<line x1="1220.0" y1="250.0" x2="1317.5" y2="418.9"/>
+<line x1="1220.0" y1="750.0" x2="1295.0" y2="620.1"/>
+<line x1="1220.0" y1="750.0" x2="1421.0" y2="660.5"/>
+<line x1="1220.0" y1="750.0" x2="1366.7" y2="781.2"/>
+<line x1="1220.0" y1="750.0" x2="1367.2" y2="913.5"/>
+<line x1="1220.0" y1="750.0" x2="1235.7" y2="899.2"/>
+<line x1="1220.0" y1="750.0" x2="1110.0" y2="940.5"/>
+<line x1="740.0" y1="510.0" x2="470.0" y2="370.0"/>
+<line x1="238.8" y1="252.3" x2="468.8" y2="372.3"/>
+<line x1="241.2" y1="247.7" x2="471.2" y2="367.7"/>
+<line x1="740.0" y1="510.0" x2="470.0" y2="660.0"/>
+<line x1="260.0" y1="820.0" x2="470.0" y2="660.0"/>
+<line x1="740.0" y1="510.0" x2="740.0" y2="720.0"/>
+<line x1="740.0" y1="900.0" x2="740.0" y2="720.0"/>
+<line x1="740.0" y1="510.0" x2="990.0" y2="270.0"/>
+<line x1="1219.8" y1="247.4" x2="989.8" y2="267.4"/>
+<line x1="1220.2" y1="252.6" x2="990.2" y2="272.6"/>
+<line x1="740.0" y1="510.0" x2="990.0" y2="400.0"/>
+<line x1="1218.6" y1="247.8" x2="988.6" y2="397.8"/>
+<line x1="1221.4" y1="252.2" x2="991.4" y2="402.2"/>
+<line x1="740.0" y1="510.0" x2="990.0" y2="560.0"/>
+<line x1="1221.7" y1="748.0" x2="991.7" y2="558.0"/>
+<line x1="1218.3" y1="752.0" x2="988.3" y2="562.0"/>
+<line x1="740.0" y1="510.0" x2="990.0" y2="680.0"/>
+<line x1="1220.8" y1="747.5" x2="990.8" y2="677.5"/>
+<line x1="1219.2" y1="752.5" x2="989.2" y2="682.5"/>
+<line x1="740.0" y1="510.0" x2="990.0" y2="820.0"/>
+<line x1="1220.0" y1="750.0" x2="990.0" y2="820.0"/>
+</g>
+<polygon points="408.0,370 470,340 532.0,370 470,400" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="408.0,660 470,630 532.0,660 470,690" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="682.5,720 740,690 797.5,720 740,750" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="923.5,270 990,240 1056.5,270 990,300" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="934.0,400 990,370 1046.0,400 990,430" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="928.0,560 990,530 1052.0,560 990,590" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="928.0,680 990,650 1052.0,680 990,710" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="919.0,820 990,790 1061.0,820 990,850" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<rect x="176.8" y="229.0" width="126.4" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="681.0" y="489.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="1132.2" y="229.0" width="175.6" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="201.0" y="799.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="672.7" y="879.0" width="134.6" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1140.4" y="729.0" width="159.2" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<ellipse cx="679.1" cy="607.5" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="176.6" cy="385.9" rx="68.2" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="75.6" cy="323.2" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="96.6" cy="206.1" rx="32.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="144.6" cy="97.4" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="263.5" cy="101.8" rx="29.2" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="377.9" cy="134.3" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="362.8" cy="942.6" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="291.9" cy="1027.6" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="198.8" cy="967.8" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="90.6" cy="944.2" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="100.6" cy="833.9" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="71.7" cy="727.1" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="174.0" cy="685.1" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="255.4" cy="610.0" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="340.0" cy="681.4" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="863.1" cy="921.7" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="862.1" cy="1045.5" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="740.0" cy="1025.0" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="617.9" cy="1045.5" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="616.9" cy="921.7" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1134.0" cy="127.1" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1226.8" cy="55.1" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1314.4" cy="133.4" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1409.2" cy="202.8" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1358.1" cy="308.6" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1317.5" cy="418.9" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1295.0" cy="620.1" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1421.0" cy="660.5" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1366.7" cy="781.2" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1367.2" cy="913.5" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1235.7" cy="899.2" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1110.0" cy="940.5" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<text x="470" y="374" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">RECEIVES</text>
+<text x="470" y="664" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">PERFORMS</text>
+<text x="740" y="724" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">UPDATES</text>
+<text x="990" y="274" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">HAS LOGIN</text>
+<text x="990" y="404" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">ISSUES</text>
+<text x="990" y="564" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">CONCERNS</text>
+<text x="990" y="684" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">ASKS FOR</text>
+<text x="990" y="824" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">AUTHORIZES</text>
+<text x="240" y="254.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">NOTIFICATION</text>
+<text x="740" y="514.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">USER</text>
+<text x="1220" y="254.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">COUNTER CREDENTIAL</text>
+<text x="260" y="824.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">AUDIT LOG</text>
+<text x="740" y="904.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">SYSTEM CONFIG</text>
+<text x="1220" y="754.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">CREDENTIAL RESET</text>
+<text x="679.1" y="611.5" text-anchor="middle" font-size="11">user_id</text>
+<line x1="659.8" y1="614.0" x2="698.3" y2="614.0" stroke="currentColor" stroke-width="1"/>
+<text x="176.6" y="389.9" text-anchor="middle" font-size="11">notification_id</text>
+<line x1="135.4" y1="392.4" x2="217.9" y2="392.4" stroke="currentColor" stroke-width="1"/>
+<text x="75.6" y="327.2" text-anchor="middle" font-size="11">notif_type</text>
+<text x="96.6" y="210.1" text-anchor="middle" font-size="11">title</text>
+<text x="144.6" y="101.4" text-anchor="middle" font-size="11">message</text>
+<text x="263.5" y="105.8" text-anchor="middle" font-size="11">link</text>
+<text x="377.9" y="138.3" text-anchor="middle" font-size="11">read_at</text>
+<text x="362.8" y="946.6" text-anchor="middle" font-size="11">audit_id</text>
+<line x1="340.8" y1="949.1" x2="384.8" y2="949.1" stroke="currentColor" stroke-width="1"/>
+<text x="291.9" y="1031.6" text-anchor="middle" font-size="11">username</text>
+<text x="198.8" y="971.8" text-anchor="middle" font-size="11">action</text>
+<text x="90.6" y="948.2" text-anchor="middle" font-size="11">entity_type</text>
+<text x="100.6" y="837.9" text-anchor="middle" font-size="11">entity_id</text>
+<text x="71.7" y="731.1" text-anchor="middle" font-size="11">summary</text>
+<text x="174.0" y="689.1" text-anchor="middle" font-size="11">details</text>
+<text x="255.4" y="614.0" text-anchor="middle" font-size="11">ip_address</text>
+<text x="340.0" y="685.4" text-anchor="middle" font-size="11">logged_at</text>
+<text x="863.1" y="925.7" text-anchor="middle" font-size="11">config_key</text>
+<line x1="835.6" y1="928.2" x2="890.6" y2="928.2" stroke="currentColor" stroke-width="1"/>
+<text x="862.1" y="1049.5" text-anchor="middle" font-size="11">config_value</text>
+<text x="740.0" y="1029.0" text-anchor="middle" font-size="11">value_type</text>
+<text x="617.9" y="1049.5" text-anchor="middle" font-size="11">description</text>
+<text x="616.9" y="925.7" text-anchor="middle" font-size="11">updated_at</text>
+<text x="1134.0" y="131.1" text-anchor="middle" font-size="11">credential_id</text>
+<line x1="1098.2" y1="133.6" x2="1169.7" y2="133.6" stroke="currentColor" stroke-width="1"/>
+<text x="1226.8" y="59.1" text-anchor="middle" font-size="11">valid_from</text>
+<text x="1314.4" y="137.4" text-anchor="middle" font-size="11">valid_until</text>
+<text x="1409.2" y="206.8" text-anchor="middle" font-size="11">status</text>
+<text x="1358.1" y="312.6" text-anchor="middle" font-size="11">issued_at</text>
+<text x="1317.5" y="422.9" text-anchor="middle" font-size="11">closed_at</text>
+<text x="1295.0" y="624.1" text-anchor="middle" font-size="11">reset_id</text>
+<line x1="1273.0" y1="626.6" x2="1317.0" y2="626.6" stroke="currentColor" stroke-width="1"/>
+<text x="1421.0" y="664.5" text-anchor="middle" font-size="11">reason</text>
+<text x="1366.7" y="785.2" text-anchor="middle" font-size="11">status</text>
+<text x="1367.2" y="917.5" text-anchor="middle" font-size="11">requested_at</text>
+<text x="1235.7" y="903.2" text-anchor="middle" font-size="11">authorized_at</text>
+<text x="1110.0" y="944.5" text-anchor="middle" font-size="11">remarks</text>
+<text x="685.5" y="472.7" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="305.3" y="275.0" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="677.1" y="535.7" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="297.8" y="780.6" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="752.0" y="557.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="752.0" y="861.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="769.4" y="469.6" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1109.2" y="252.1" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="803.0" y="473.7" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1162.8" y="277.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="822.9" y="518.8" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1185.3" y="710.2" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="795.8" y="537.9" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1133.4" y="715.6" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="780.1" y="545.1" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1126.5" y="770.4" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+</svg></div><figcaption>A Counter has a series of login windows (each issued by Finance) and can have password resets: an Accountant asks for one, a Finance Manager or the Head authorizes it. Activity log rows keep the username, so they survive the account; a scheduler entry has no user.</figcaption></figure></section><section id="counting"><h2>5. Stock counting: sessions, assignments and counts</h2><figure><div class="scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 1170" role="img" aria-label="Stock counting: sessions, assignments and counts" font-family="'Hanken Grotesk', 'Segoe UI', Arial, sans-serif" fill="currentColor">
+
+<g stroke="currentColor" stroke-width="1.2" fill="none">
+<line x1="930.0" y1="90.0" x2="1050.0" y2="90.0"/>
+<line x1="150.0" y1="250.0" x2="150.0" y2="165.0"/>
+<line x1="150.0" y1="510.0" x2="150.0" y2="595.0"/>
+<line x1="150.0" y1="900.0" x2="150.0" y2="990.0"/>
+<line x1="620.0" y1="390.0" x2="509.7" y2="303.8"/>
+<line x1="620.0" y1="390.0" x2="528.2" y2="212.3"/>
+<line x1="620.0" y1="390.0" x2="613.5" y2="250.2"/>
+<line x1="620.0" y1="390.0" x2="694.9" y2="204.6"/>
+<line x1="620.0" y1="390.0" x2="779.9" y2="318.8"/>
+<line x1="620.0" y1="390.0" x2="695.1" y2="531.3"/>
+<line x1="620.0" y1="390.0" x2="576.7" y2="523.1"/>
+<line x1="620.0" y1="390.0" x2="504.0" y2="546.8"/>
+<line x1="620.0" y1="390.0" x2="505.3" y2="470.3"/>
+<line x1="930.0" y1="645.0" x2="861.2" y2="546.7"/>
+<line x1="930.0" y1="645.0" x2="998.8" y2="546.7"/>
+<line x1="930.0" y1="645.0" x2="998.8" y2="743.3"/>
+<line x1="930.0" y1="645.0" x2="861.2" y2="743.3"/>
+<line x1="1240.0" y1="390.0" x2="1267.0" y2="262.8"/>
+<line x1="1240.0" y1="390.0" x2="1351.4" y2="194.5"/>
+<line x1="1240.0" y1="390.0" x2="1335.6" y2="301.9"/>
+<line x1="1240.0" y1="390.0" x2="1443.9" y2="294.9"/>
+<line x1="1240.0" y1="390.0" x2="1383.4" y2="346.1"/>
+<line x1="1240.0" y1="390.0" x2="1479.9" y2="381.6"/>
+<line x1="1240.0" y1="390.0" x2="1386.2" y2="423.7"/>
+<line x1="1240.0" y1="390.0" x2="1379.3" y2="487.5"/>
+<line x1="1240.0" y1="390.0" x2="1412.3" y2="584.7"/>
+<line x1="1240.0" y1="390.0" x2="1319.8" y2="540.1"/>
+<line x1="620.0" y1="900.0" x2="755.2" y2="936.2"/>
+<line x1="620.0" y1="900.0" x2="789.0" y2="1024.7"/>
+<line x1="620.0" y1="900.0" x2="694.5" y2="1018.5"/>
+<line x1="620.0" y1="900.0" x2="659.0" y2="1106.3"/>
+<line x1="620.0" y1="900.0" x2="594.0" y2="1037.6"/>
+<line x1="620.0" y1="900.0" x2="508.3" y2="1077.8"/>
+<line x1="620.0" y1="900.0" x2="507.4" y2="983.1"/>
+<line x1="620.0" y1="900.0" x2="417.2" y2="954.4"/>
+<line x1="1240.0" y1="900.0" x2="1315.0" y2="770.1"/>
+<line x1="1240.0" y1="900.0" x2="1428.2" y2="818.8"/>
+<line x1="1240.0" y1="900.0" x2="1386.0" y2="934.6"/>
+<line x1="1240.0" y1="900.0" x2="1371.8" y2="1057.0"/>
+<line x1="1240.0" y1="900.0" x2="1248.7" y2="1049.7"/>
+<line x1="1240.0" y1="900.0" x2="1127.4" y2="1071.3"/>
+<line x1="1240.0" y1="900.0" x2="1099.0" y2="951.3"/>
+<line x1="930.0" y1="90.0" x2="775.0" y2="230.0"/>
+<line x1="620.0" y1="390.0" x2="775.0" y2="230.0"/>
+<line x1="930.0" y1="90.0" x2="1085.0" y2="230.0"/>
+<line x1="1241.9" y1="388.2" x2="1086.9" y2="228.2"/>
+<line x1="1238.1" y1="391.8" x2="1083.1" y2="231.8"/>
+<line x1="150.0" y1="250.0" x2="380.0" y2="310.0"/>
+<line x1="620.8" y1="387.5" x2="380.8" y2="307.5"/>
+<line x1="619.2" y1="392.5" x2="379.2" y2="312.5"/>
+<line x1="619.2" y1="387.5" x2="379.2" y2="467.5"/>
+<line x1="620.8" y1="392.5" x2="380.8" y2="472.5"/>
+<line x1="150.0" y1="510.0" x2="380.0" y2="470.0"/>
+<line x1="620.0" y1="390.0" x2="930.0" y2="390.0"/>
+<line x1="1240.0" y1="387.4" x2="930.0" y2="387.4"/>
+<line x1="1240.0" y1="392.6" x2="930.0" y2="392.6"/>
+<line x1="620.0" y1="390.0" x2="620.0" y2="645.0"/>
+<line x1="622.6" y1="900.0" x2="622.6" y2="645.0"/>
+<line x1="617.4" y1="900.0" x2="617.4" y2="645.0"/>
+<line x1="1238.3" y1="388.0" x2="928.3" y2="643.0"/>
+<line x1="1241.7" y1="392.0" x2="931.7" y2="647.0"/>
+<line x1="620.0" y1="900.0" x2="930.0" y2="645.0"/>
+<line x1="1240.0" y1="390.0" x2="1240.0" y2="645.0"/>
+<line x1="1242.6" y1="900.0" x2="1242.6" y2="645.0"/>
+<line x1="1237.4" y1="900.0" x2="1237.4" y2="645.0"/>
+<line x1="150.0" y1="900.0" x2="380.0" y2="900.0"/>
+<line x1="620.0" y1="897.4" x2="380.0" y2="897.4"/>
+<line x1="620.0" y1="902.6" x2="380.0" y2="902.6"/>
+<line x1="620.0" y1="900.0" x2="930.0" y2="900.0"/>
+<line x1="1240.0" y1="897.4" x2="930.0" y2="897.4"/>
+<line x1="1240.0" y1="902.6" x2="930.0" y2="902.6"/>
+</g>
+<polygon points="695.0,230 775,200 855.0,230 775,260" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1029.0,230 1085,200 1141.0,230 1085,260" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="322.5,310 380,280 437.5,310 380,340" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="324.0,470 380,440 436.0,470 380,500" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="859.0,390 930,360 1001.0,390 930,420" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="558.0,645 620,615 682.0,645 620,675" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="868.0,645 930,615 992.0,645 930,675" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1178.0,645 1240,615 1302.0,645 1240,675" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="304.5,900 380,870 455.5,900 380,930" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="872.5,900 930,870 987.5,900 930,930" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<rect x="871.0" y="69.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="91.0" y="229.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="91.0" y="489.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="528.1" y="369.0" width="183.8" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1160.4" y="369.0" width="159.2" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="86.8" y="879.0" width="126.4" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="556.8" y="879.0" width="126.4" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1180.9" y="879.0" width="118.2" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<ellipse cx="1050.0" cy="90.0" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="150.0" cy="165.0" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="150.0" cy="595.0" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="150.0" cy="990.0" rx="68.2" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="509.7" cy="303.8" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="528.2" cy="212.3" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="613.5" cy="250.2" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="694.9" cy="204.6" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="779.9" cy="318.8" rx="78.9" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="695.1" cy="531.3" rx="64.7" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="576.7" cy="523.1" rx="32.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="504.0" cy="546.8" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="505.3" cy="470.3" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="861.2" cy="546.7" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="998.8" cy="546.7" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="998.8" cy="743.3" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="861.2" cy="743.3" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1267.0" cy="262.8" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1351.4" cy="194.5" rx="68.2" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1335.6" cy="301.9" rx="68.2" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1443.9" cy="294.9" rx="32.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1383.4" cy="346.1" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1479.9" cy="381.6" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1386.2" cy="423.7" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1379.3" cy="487.5" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1412.3" cy="584.7" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1319.8" cy="540.1" rx="71.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="755.2" cy="936.2" rx="68.2" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="789.0" cy="1024.7" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="694.5" cy="1018.5" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="659.0" cy="1106.3" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="594.0" cy="1037.6" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="508.3" cy="1077.8" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="507.4" cy="983.1" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="417.2" cy="954.4" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1315.0" cy="770.1" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1428.2" cy="818.8" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1386.0" cy="934.6" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1371.8" cy="1057.0" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1248.7" cy="1049.7" rx="47.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1" stroke-dasharray="4 3"/>
+<ellipse cx="1127.4" cy="1071.3" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1099.0" cy="951.3" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<text x="775" y="234" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">IN CHARGE OF</text>
+<text x="1085" y="234" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">COUNTS</text>
+<text x="380" y="314" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">HELD AT</text>
+<text x="380" y="474" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">COVERS</text>
+<text x="930" y="394" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">SPLIT INTO</text>
+<text x="620" y="649" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">CONTAINS</text>
+<text x="930" y="649" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">INCLUDES</text>
+<text x="1240" y="649" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">PRODUCES</text>
+<text x="380" y="904" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">SELECTED AS</text>
+<text x="930" y="904" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">RECORDS</text>
+<text x="930" y="94.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">USER</text>
+<text x="150" y="254.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">LOCATION</text>
+<text x="150" y="514.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">STORE</text>
+<text x="620" y="394.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">STOCK COUNT SESSION</text>
+<text x="1240" y="394.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">COUNT ASSIGNMENT</text>
+<text x="150" y="904.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">STOCK RECORD</text>
+<text x="620" y="904.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">SESSION ITEM</text>
+<text x="1240" y="904.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">COUNT ENTRY</text>
+<text x="1050.0" y="94.0" text-anchor="middle" font-size="11">user_id</text>
+<line x1="1030.8" y1="96.5" x2="1069.2" y2="96.5" stroke="currentColor" stroke-width="1"/>
+<text x="150.0" y="169.0" text-anchor="middle" font-size="11">location_id</text>
+<line x1="119.7" y1="171.5" x2="180.2" y2="171.5" stroke="currentColor" stroke-width="1"/>
+<text x="150.0" y="599.0" text-anchor="middle" font-size="11">store_id</text>
+<line x1="128.0" y1="601.5" x2="172.0" y2="601.5" stroke="currentColor" stroke-width="1"/>
+<text x="150.0" y="994.0" text-anchor="middle" font-size="11">stock_record_id</text>
+<line x1="108.8" y1="996.5" x2="191.2" y2="996.5" stroke="currentColor" stroke-width="1"/>
+<text x="509.7" y="307.8" text-anchor="middle" font-size="11">session_id</text>
+<line x1="482.2" y1="310.3" x2="537.2" y2="310.3" stroke="currentColor" stroke-width="1"/>
+<text x="528.2" y="216.3" text-anchor="middle" font-size="11">session_code</text>
+<text x="613.5" y="254.2" text-anchor="middle" font-size="11">session_name</text>
+<text x="694.9" y="208.6" text-anchor="middle" font-size="11">status</text>
+<text x="779.9" y="322.8" text-anchor="middle" font-size="11">scheduled_start_at</text>
+<text x="695.1" y="535.3" text-anchor="middle" font-size="11">planned_end_at</text>
+<text x="576.7" y="527.1" text-anchor="middle" font-size="11">notes</text>
+<text x="504.0" y="550.8" text-anchor="middle" font-size="11">started_at</text>
+<text x="505.3" y="474.3" text-anchor="middle" font-size="11">closed_at</text>
+<text x="861.2" y="550.7" text-anchor="middle" font-size="11">seq_no</text>
+<text x="998.8" y="550.7" text-anchor="middle" font-size="11">draft_qty</text>
+<text x="998.8" y="747.3" text-anchor="middle" font-size="11">issue_note</text>
+<text x="861.2" y="747.3" text-anchor="middle" font-size="11">counted_at</text>
+<text x="1267.0" y="266.8" text-anchor="middle" font-size="11">assignment_id</text>
+<line x1="1231.3" y1="269.3" x2="1302.8" y2="269.3" stroke="currentColor" stroke-width="1"/>
+<text x="1351.4" y="198.5" text-anchor="middle" font-size="11">assignment_code</text>
+<text x="1335.6" y="305.9" text-anchor="middle" font-size="11">assignment_type</text>
+<text x="1443.9" y="298.9" text-anchor="middle" font-size="11">title</text>
+<text x="1383.4" y="350.1" text-anchor="middle" font-size="11">start_at</text>
+<text x="1479.9" y="385.6" text-anchor="middle" font-size="11">deadline_at</text>
+<text x="1386.2" y="427.7" text-anchor="middle" font-size="11">status</text>
+<text x="1379.3" y="491.5" text-anchor="middle" font-size="11">activated_at</text>
+<text x="1412.3" y="588.7" text-anchor="middle" font-size="11">submitted_at</text>
+<text x="1319.8" y="544.1" text-anchor="middle" font-size="11">reminder_sent_at</text>
+<text x="755.2" y="940.2" text-anchor="middle" font-size="11">session_item_id</text>
+<line x1="714.0" y1="942.7" x2="796.5" y2="942.7" stroke="currentColor" stroke-width="1"/>
+<text x="789.0" y="1028.7" text-anchor="middle" font-size="11">seq_no</text>
+<text x="694.5" y="1022.5" text-anchor="middle" font-size="11">book_qty</text>
+<text x="659.0" y="1110.3" text-anchor="middle" font-size="11">unit_price</text>
+<text x="594.0" y="1041.6" text-anchor="middle" font-size="11">item_status</text>
+<text x="508.3" y="1081.8" text-anchor="middle" font-size="11">attempts</text>
+<text x="507.4" y="987.1" text-anchor="middle" font-size="11">final_qty</text>
+<text x="417.2" y="958.4" text-anchor="middle" font-size="11">verified_at</text>
+<text x="1315.0" y="774.1" text-anchor="middle" font-size="11">count_id</text>
+<line x1="1293.0" y1="776.6" x2="1337.0" y2="776.6" stroke="currentColor" stroke-width="1"/>
+<text x="1428.2" y="822.8" text-anchor="middle" font-size="11">attempt_no</text>
+<text x="1386.0" y="938.6" text-anchor="middle" font-size="11">counted_qty</text>
+<text x="1371.8" y="1061.0" text-anchor="middle" font-size="11">book_qty</text>
+<text x="1248.7" y="1053.7" text-anchor="middle" font-size="11">short_qty</text>
+<text x="1127.4" y="1075.3" text-anchor="middle" font-size="11">remarks</text>
+<text x="1099.0" y="955.3" text-anchor="middle" font-size="11">submitted_at</text>
+<text x="882.4" y="121.3" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="647.0" y="349.3" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="977.6" y="121.3" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1213.0" y="349.3" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="233.3" y="263.8" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="539.9" y="355.2" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="532.3" y="411.1" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">M</text>
+<text x="228.6" y="488.6" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="733.9" y="382.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1138.4" y="382.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="632.0" y="437.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="632.0" y="861.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1189.9" y="420.2" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">M</text>
+<text x="654.9" y="860.3" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1252.0" y="437.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1252.0" y="861.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="235.2" y="892.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="534.8" y="892.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="705.2" y="892.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1158.9" y="892.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+</svg></div><figcaption>A stock count is held at one location, covers some of its stores and contains a snapshot of each selected stock record (a session item). It is split into Counter assignments; INCLUDES carries the Counter’s working values. Each submitted count is a count entry; short_qty is calculated (book minus counted).</figcaption></figure></section><section id="review"><h2>6. Review: discrepancies, recounts and approvals</h2><figure><div class="scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 1110" role="img" aria-label="Review: discrepancies, recounts and approvals" font-family="'Hanken Grotesk', 'Segoe UI', Arial, sans-serif" fill="currentColor">
+
+<g stroke="currentColor" stroke-width="1.2" fill="none">
+<line x1="190.0" y1="400.0" x2="190.0" y2="315.0"/>
+<line x1="190.0" y1="900.0" x2="190.0" y2="985.0"/>
+<line x1="1520.0" y1="400.0" x2="1520.0" y2="485.0"/>
+<line x1="920.0" y1="660.0" x2="920.0" y2="750.0"/>
+<line x1="650.0" y1="400.0" x2="518.4" y2="352.1"/>
+<line x1="650.0" y1="400.0" x2="493.6" y2="252.5"/>
+<line x1="650.0" y1="400.0" x2="535.1" y2="133.7"/>
+<line x1="650.0" y1="400.0" x2="650.0" y2="260.0"/>
+<line x1="650.0" y1="400.0" x2="735.2" y2="202.6"/>
+<line x1="650.0" y1="400.0" x2="860.9" y2="201.0"/>
+<line x1="650.0" y1="400.0" x2="781.6" y2="352.1"/>
+<line x1="650.0" y1="400.0" x2="613.8" y2="535.2"/>
+<line x1="650.0" y1="400.0" x2="498.0" y2="552.0"/>
+<line x1="650.0" y1="400.0" x2="514.8" y2="436.2"/>
+<line x1="1190.0" y1="400.0" x2="1058.4" y2="352.1"/>
+<line x1="1190.0" y1="400.0" x2="1042.8" y2="236.5"/>
+<line x1="1190.0" y1="400.0" x2="1156.1" y2="264.2"/>
+<line x1="1190.0" y1="400.0" x2="1243.2" y2="186.5"/>
+<line x1="1190.0" y1="400.0" x2="1283.7" y2="296.0"/>
+<line x1="1190.0" y1="400.0" x2="1396.7" y2="324.8"/>
+<line x1="1190.0" y1="400.0" x2="1321.6" y2="447.9"/>
+<line x1="1190.0" y1="400.0" x2="1331.4" y2="541.4"/>
+<line x1="1190.0" y1="400.0" x2="1237.9" y2="531.6"/>
+<line x1="650.0" y1="900.0" x2="785.2" y2="863.8"/>
+<line x1="650.0" y1="900.0" x2="817.7" y2="978.2"/>
+<line x1="650.0" y1="900.0" x2="709.2" y2="1026.9"/>
+<line x1="650.0" y1="900.0" x2="602.1" y2="1078.7"/>
+<line x1="650.0" y1="900.0" x2="535.3" y2="980.3"/>
+<line x1="190.0" y1="400.0" x2="420.0" y2="400.0"/>
+<line x1="650.0" y1="397.4" x2="420.0" y2="397.4"/>
+<line x1="650.0" y1="402.6" x2="420.0" y2="402.6"/>
+<line x1="650.0" y1="400.0" x2="920.0" y2="400.0"/>
+<line x1="1190.0" y1="397.4" x2="920.0" y2="397.4"/>
+<line x1="1190.0" y1="402.6" x2="920.0" y2="402.6"/>
+<line x1="1520.0" y1="400.0" x2="1370.0" y2="400.0"/>
+<line x1="1190.0" y1="402.6" x2="1370.0" y2="402.6"/>
+<line x1="1190.0" y1="397.4" x2="1370.0" y2="397.4"/>
+<line x1="920.0" y1="660.0" x2="785.0" y2="530.0"/>
+<line x1="650.0" y1="400.0" x2="785.0" y2="530.0"/>
+<line x1="920.0" y1="660.0" x2="1055.0" y2="530.0"/>
+<line x1="1188.2" y1="398.1" x2="1053.2" y2="528.1"/>
+<line x1="1191.8" y1="401.9" x2="1056.8" y2="531.9"/>
+<line x1="920.0" y1="660.0" x2="1190.0" y2="660.0"/>
+<line x1="1190.0" y1="400.0" x2="1190.0" y2="660.0"/>
+<line x1="920.0" y1="660.0" x2="785.0" y2="780.0"/>
+<line x1="651.7" y1="901.9" x2="786.7" y2="781.9"/>
+<line x1="648.3" y1="898.1" x2="783.3" y2="778.1"/>
+<line x1="190.0" y1="400.0" x2="420.0" y2="650.0"/>
+<line x1="651.9" y1="898.2" x2="421.9" y2="648.2"/>
+<line x1="648.1" y1="901.8" x2="418.1" y2="651.8"/>
+<line x1="190.0" y1="900.0" x2="420.0" y2="900.0"/>
+<line x1="650.0" y1="900.0" x2="420.0" y2="900.0"/>
+</g>
+<polygon points="364.0,400 420,370 476.0,400 420,430" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="864.0,400 920,370 976.0,400 920,430" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1314.0,400 1370,370 1426.0,400 1370,430" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="723.0,530 785,500 847.0,530 785,560" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="993.0,530 1055,500 1117.0,530 1055,560" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="1132.5,660 1190,630 1247.5,660 1190,690" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="723.0,780 785,750 847.0,780 785,810" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="349.0,650 420,620 491.0,650 420,680" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="362.5,900 420,870 477.5,900 420,930" fill="var(--soft)" stroke="currentColor" stroke-width="1.4"/>
+<rect x="126.8" y="379.0" width="126.4" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="590.9" y="379.0" width="118.2" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1131.0" y="379.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<rect x="1461.0" y="379.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="861.0" y="639.0" width="118.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="110.4" y="879.0" width="159.2" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="574.5" y="879.0" width="151.0" height="42" fill="var(--paper)" stroke="currentColor" stroke-width="1.8"/>
+<ellipse cx="190.0" cy="315.0" rx="68.2" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="190.0" cy="985.0" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1520.0" cy="485.0" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="920.0" cy="750.0" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="518.4" cy="352.1" rx="64.7" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="493.6" cy="252.5" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="535.1" cy="133.7" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="650.0" cy="260.0" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1" stroke-dasharray="4 3"/>
+<ellipse cx="735.2" cy="202.6" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="860.9" cy="201.0" rx="71.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1" stroke-dasharray="4 3"/>
+<ellipse cx="781.6" cy="352.1" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="613.8" cy="535.2" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="498.0" cy="552.0" rx="68.2" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="514.8" cy="436.2" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1058.4" cy="352.1" rx="54.0" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1042.8" cy="236.5" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1156.1" cy="264.2" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1243.2" cy="186.5" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1283.7" cy="296.0" rx="61.1" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1396.7" cy="324.8" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1321.6" cy="447.9" rx="43.4" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1331.4" cy="541.4" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="1237.9" cy="531.6" rx="39.8" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="785.2" cy="863.8" rx="50.5" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="817.7" cy="978.2" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="709.2" cy="1026.9" rx="36.3" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="602.1" cy="1078.7" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<ellipse cx="535.3" cy="980.3" rx="57.6" ry="15" fill="var(--paper)" stroke="currentColor" stroke-width="1.1"/>
+<text x="420" y="404" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">RAISES</text>
+<text x="920" y="404" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">NEEDS</text>
+<text x="1370" y="404" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">AT</text>
+<text x="785" y="534" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">RESOLVES</text>
+<text x="1055" y="534" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">PROPOSES</text>
+<text x="1190" y="664" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">DECIDES</text>
+<text x="785" y="784" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">ASKS FOR</text>
+<text x="420" y="654" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">RECOUNT OF</text>
+<text x="420" y="904" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".02em">DONE IN</text>
+<text x="190" y="404.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">SESSION ITEM</text>
+<text x="650" y="404.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">DISCREPANCY</text>
+<text x="1190" y="404.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">APPROVAL</text>
+<text x="1520" y="404.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">LOCATION</text>
+<text x="920" y="664.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">USER</text>
+<text x="190" y="904.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">COUNT ASSIGNMENT</text>
+<text x="650" y="904.5" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".03em">RECOUNT REQUEST</text>
+<text x="190.0" y="319.0" text-anchor="middle" font-size="11">session_item_id</text>
+<line x1="148.7" y1="321.5" x2="231.2" y2="321.5" stroke="currentColor" stroke-width="1"/>
+<text x="190.0" y="989.0" text-anchor="middle" font-size="11">assignment_id</text>
+<line x1="154.2" y1="991.5" x2="225.8" y2="991.5" stroke="currentColor" stroke-width="1"/>
+<text x="1520.0" y="489.0" text-anchor="middle" font-size="11">location_id</text>
+<line x1="1489.8" y1="491.5" x2="1550.2" y2="491.5" stroke="currentColor" stroke-width="1"/>
+<text x="920.0" y="754.0" text-anchor="middle" font-size="11">user_id</text>
+<line x1="900.8" y1="756.5" x2="939.2" y2="756.5" stroke="currentColor" stroke-width="1"/>
+<text x="518.4" y="356.1" text-anchor="middle" font-size="11">discrepancy_id</text>
+<line x1="479.9" y1="358.6" x2="556.9" y2="358.6" stroke="currentColor" stroke-width="1"/>
+<text x="493.6" y="256.5" text-anchor="middle" font-size="11">book_qty</text>
+<text x="535.1" y="137.7" text-anchor="middle" font-size="11">counted_qty</text>
+<text x="650.0" y="264.0" text-anchor="middle" font-size="11">difference</text>
+<text x="735.2" y="206.6" text-anchor="middle" font-size="11">unit_price</text>
+<text x="860.9" y="205.0" text-anchor="middle" font-size="11">value_difference</text>
+<text x="781.6" y="356.1" text-anchor="middle" font-size="11">status</text>
+<text x="613.8" y="539.2" text-anchor="middle" font-size="11">resolution</text>
+<text x="498.0" y="556.0" text-anchor="middle" font-size="11">resolution_note</text>
+<text x="514.8" y="440.2" text-anchor="middle" font-size="11">resolved_at</text>
+<text x="1058.4" y="356.1" text-anchor="middle" font-size="11">approval_id</text>
+<line x1="1028.2" y1="358.6" x2="1088.7" y2="358.6" stroke="currentColor" stroke-width="1"/>
+<text x="1042.8" y="240.5" text-anchor="middle" font-size="11">approval_type</text>
+<text x="1156.1" y="268.2" text-anchor="middle" font-size="11">previous_qty</text>
+<text x="1243.2" y="190.5" text-anchor="middle" font-size="11">proposed_qty</text>
+<text x="1283.7" y="300.0" text-anchor="middle" font-size="11">justification</text>
+<text x="1396.7" y="328.8" text-anchor="middle" font-size="11">requested_at</text>
+<text x="1321.6" y="451.9" text-anchor="middle" font-size="11">decision</text>
+<text x="1331.4" y="545.4" text-anchor="middle" font-size="11">decided_at</text>
+<text x="1237.9" y="535.6" text-anchor="middle" font-size="11">remarks</text>
+<text x="785.2" y="867.8" text-anchor="middle" font-size="11">recount_id</text>
+<line x1="757.7" y1="870.3" x2="812.7" y2="870.3" stroke="currentColor" stroke-width="1"/>
+<text x="817.7" y="982.2" text-anchor="middle" font-size="11">reason</text>
+<text x="709.2" y="1030.9" text-anchor="middle" font-size="11">status</text>
+<text x="602.1" y="1082.7" text-anchor="middle" font-size="11">requested_at</text>
+<text x="535.3" y="984.3" text-anchor="middle" font-size="11">completed_at</text>
+<text x="275.2" y="392.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="568.9" y="392.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="731.1" y="392.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1109.0" y="392.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1439.0" y="392.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1271.0" y="392.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="890.7" y="619.6" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="696.0" y="432.1" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="949.3" y="619.6" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1144.0" y="432.1" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="1001.0" y="652.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="1202.0" y="447.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="872.0" y="691.1" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="682.1" y="859.9" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="233.0" y="433.6" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="624.6" y="859.2" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+<text x="291.6" y="892.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">1</text>
+<text x="552.5" y="892.5" text-anchor="middle" font-size="13" font-weight="700" stroke="var(--paper)" stroke-width="4" paint-order="stroke">N</text>
+</svg></div><figcaption>A count that differs from the book raises one discrepancy. It ends with a recount (done in a new assignment, by a different Counter), by keeping the book balance, or by an adjustment that a Branch Manager approves; whoever proposes an adjustment can’t decide it. difference and value_difference are calculated.</figcaption></figure></section></main>
+<footer><b>Notes</b><ul>
+<li>Foreign keys are shown as relationships, not as attributes. Bookkeeping columns (created_at, updated_at) and the technical active_lock column are left out.</li>
+<li>Link tables appear as M:N relationships: GRANTS (role_permissions), WORKS AT (user_locations), COVERS (session_stores), INCLUDES (assignment_items, with its own attributes) and LISTS (document_request_items).</li>
+<li>Links that only record who did something are drawn in the detailed figures where they matter; created_by on sessions and assignments, closed_by, verified_by and count_entries.counter_id are omitted to keep the figures readable.</li>
+<li>schema_migrations is a technical table for database updates and is not part of the model.</li>
+</ul></footer>
+</body></html>

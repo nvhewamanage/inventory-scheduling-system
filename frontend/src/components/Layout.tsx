@@ -203,7 +203,7 @@ const SHORT: Record<string, string> = {
 };
 
 /**
- * Phone only: a floating bar with the first four pages of the user's menu and a "More"
+ * Phones only: a bar along the bottom with the first four pages of the user's menu and a "More"
  * button that opens the full menu. Tablets and desktops keep the sidebar.
  */
 function MobileNav({ k, onMore }: { k: any; onMore: () => void }) {

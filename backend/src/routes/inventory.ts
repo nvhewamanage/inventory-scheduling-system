@@ -13,9 +13,11 @@ const r = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
 
 /**
- * What happened to a record at its latest count (cancelled counts ignored):
- * NOT_COUNTED · IN_PROGRESS (counted, still being checked / recounted / approved) ·
- * CHECKED (verified, book balance unchanged) · UPDATED (book balance changed by an approved adjustment).
+ * What happened to a record at its latest count (cancelled counts don't count):
+ *  - NOT_COUNTED
+ *  - IN_PROGRESS: counted, but still being checked, recounted or approved
+ *  - CHECKED: confirmed, book balance unchanged
+ *  - UPDATED: book balance changed by an approved adjustment
  */
 const UPDATE_STATE = `CASE
   WHEN last_si.session_item_id IS NULL THEN 'NOT_COUNTED'
@@ -24,7 +26,7 @@ const UPDATE_STATE = `CASE
   ELSE 'IN_PROGRESS' END`;
 export const UPDATE_STATES = ['NOT_COUNTED', 'IN_PROGRESS', 'CHECKED', 'UPDATED'] as const;
 
-/** Shared WHERE builder for the inventory list (also used by exports and "select all matching"). */
+/** The WHERE clause for the material list. Exports and "select all matching" use it too. */
 function inventoryFilter(user: AuthUser, query: Record<string, unknown>, opts: { ignoreState?: boolean } = {}) {
   const sc = scopeSql(user, 's.location_id');
   let where = sc.sql;
@@ -172,7 +174,7 @@ r.put('/stock-records/:id', requirePerm('material.manage'), async (req, res) => 
   res.json({ ok: true });
 });
 
-// ------------------------------------------------------------------ Excel import
+// --- Excel import ---
 r.post('/stock-records/import', requirePerm('material.import'), upload.single('file'), async (req, res) => {
   if (!req.file) throw badRequest('Attach an .xls or .xlsx file');
   const commit = req.body.mode === 'commit';
@@ -302,7 +304,7 @@ r.post('/stock-records/import', requirePerm('material.import'), upload.single('f
   res.json(summary);
 });
 
-// ------------------------------------------------------------------ exports in CPSTL layout
+// --- Exports in CPSTL layout ---
 async function inventorySheetRows(req: Request): Promise<SheetRow[]> {
   const { where, params } = inventoryFilter(req.user!, req.query);
   const rows = await q<any>(`SELECT ${INVENTORY_COLS} ${INVENTORY_FROM} WHERE ${where} ${ORDER} LIMIT 50000`, params);
@@ -334,7 +336,7 @@ r.get('/stock-records/export', requirePerm('material.view'), async (req, res) =>
   await sendMaterialFile(res, String(req.query.format ?? 'xlsx'), `inventory_${new Date().toISOString().slice(0, 10)}`, 'Inventory Material List', rows, `${rows.length} items`);
 });
 
-// ------------------------------------------------------------------ selected-item documents (read-only, independent of sessions)
+// --- Selected-item documents (read-only, independent of sessions) ---
 r.get('/documents', requirePerm('document.generate'), async (req, res) => {
   const mine = !req.user!.permissions.has('audit.view');
   const rows = await q(

@@ -8,11 +8,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "db:setup": "tsx src/db/setup.ts",
-    "db:seed": "tsx src/db/seed.ts",
-    "db:reset": "tsx src/db/setup.ts && tsx src/db/seed.ts",
     "typecheck": "tsc --noEmit",
-    "db:migrate": "tsx src/db/migrate.ts",
-    "db:demo": "tsx src/db/setup.ts && tsx src/db/import-sql.ts ../database/seed.sql"
+    "db:migrate": "tsx src/db/migrate.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { fmtDate } from '../lib/format';
 import './charts.css';
 
-/* ------------------------------------------------------------------
+/**
  * Bar split by item status, showing how far a stock count has got.
  * The colours always come with a text legend, there's a 2px gap between
  * parts, and hovering shows the exact numbers.
- * ------------------------------------------------------------------ */
+ */
 export const ITEM_SEGMENTS = [
   { key: 'done', label: 'Verified / adjusted', color: 'var(--color-status-good)' },
   { key: 'awaiting', label: 'To verify', color: 'var(--color-series-2)' },
@@ -59,11 +59,11 @@ export function StatusLegend({ only }: { only?: string[] }) {
   );
 }
 
-/* ------------------------------------------------------------------
+/**
  * Counts per day as stacked bars: blue for counts that matched the book,
  * red for ones that didn't. One axis, a faint grid, a tooltip on each bar
  * and a legend for the two colours.
- * ------------------------------------------------------------------ */
+ */
 export function CountTrend({ data, days = 14 }: { data: { day: string; counts: number; mismatches: number }[]; days?: number }) {
   const [hover, setHover] = useState<number | null>(null);
   const map = new Map(data.map((d) => [new Date(d.day).toDateString(), d]));
@@ -142,10 +142,10 @@ function roundedTop(x: number, y: number, w: number, h: number, r: number) {
   return `M${x},${y + h} V${y + rr} Q${x},${y} ${x + rr},${y} H${x + w - rr} Q${x + w},${y} ${x + w},${y + rr} V${y + h} Z`;
 }
 
-/* ------------------------------------------------------------------
+/**
  * Donut for splitting one total. Hovering a slice puts its number in the
  * middle, and the legend lists label, value and share for every slice.
- * ------------------------------------------------------------------ */
+ */
 export function Donut({ data, centerLabel, size = 184 }: { data: { key: string; label: string; value: number; color: string }[]; centerLabel: string; size?: number }) {
   const [hover, setHover] = useState<string | null>(null);
   const total = data.reduce((s, d) => s + d.value, 0);
@@ -195,10 +195,10 @@ export function Donut({ data, centerLabel, size = 184 }: { data: { key: string; 
   );
 }
 
-/* ------------------------------------------------------------------
+/**
  * Horizontal bars, one row each, with the value written at the end of the
  * bar. Hovering shows the detail line.
- * ------------------------------------------------------------------ */
+ */
 export function HBars({ rows, max, format = (v) => v.toLocaleString(), color = 'var(--color-series-1)', empty = 'No data' }: {
   rows: { key: string; label: string; sub?: string; value: number; detail?: string }[]; max?: number; format?: (v: number) => string; color?: string; empty?: string;
 }) {

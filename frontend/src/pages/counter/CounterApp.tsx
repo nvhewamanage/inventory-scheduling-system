@@ -59,7 +59,7 @@ function Header({ back, title, sub }: { back?: string; title?: string; sub?: str
   );
 }
 
-// ------------------------------------------------------------------ Home
+// --- Home ---
 function Home() {
   const { user } = useAuth();
   const now = useNow();
@@ -129,7 +129,7 @@ function AssignmentCard({ a, now }: { a: any; now: number }) {
   return locked || submitted ? body : <Link to={`/count/${a.id}`} className="block">{body}</Link>;
 }
 
-// ------------------------------------------------------------------ Counting
+// --- Counting ---
 type Val = { qty: string; note: string; saved: boolean };
 
 /** Keep only a number: digits and one decimal point (a comma counts as a point). */

@@ -1,5 +1,5 @@
--- =====================================================================
---  CPSTL Inventory Management System: MySQL 8 schema
+--  First sign-in: username `head`, password `Cpstl@2026`. The system asks
+--  for a new password straight away.
 --
 --  Things worth knowing before changing it:
 --  * A stock record is material + store + Rack & Bin. The Mat Code on its own
@@ -20,7 +20,7 @@ DROP TABLE IF EXISTS document_request_items, document_requests, notifications, a
   approvals, discrepancies, recount_requests, count_entries, assignment_items, count_assignments,
   session_items, session_stores, stock_count_sessions, credential_resets, counter_credentials,
   user_locations, users, role_permissions, permissions, roles, stock_records, materials, stores,
-  locations, system_config;
+  locations, system_config, schema_migrations;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ---------------------------------------------------------------- organisation
@@ -395,6 +395,12 @@ CREATE TABLE system_config (
   CONSTRAINT fk_cfg_user FOREIGN KEY (updated_by) REFERENCES users(user_id)
 ) ENGINE=InnoDB;
 
+-- later changes (database/migrations/*.sql, applied once each by `npm run db:migrate`)
+CREATE TABLE schema_migrations (
+  name        VARCHAR(150) PRIMARY KEY,
+  applied_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
 -- ---------------------------------------------------------------- integrity triggers
 DELIMITER $$
 CREATE TRIGGER trg_audit_no_update BEFORE UPDATE ON audit_logs FOR EACH ROW
@@ -452,6 +458,13 @@ INSERT INTO permissions (permission_code, module, description) VALUES
  ('document.generate','Documents','Generate selected-item inventory documents'),
  ('config.manage','System','Change system configuration');
 
+-- The System Administrator. The account is shared and has no personal name.
+-- Password Cpstl@2026, which must be changed at the first sign-in (must_change_pw = 1).
+INSERT INTO users (role_id, username, full_name, designation, password_hash, must_change_pw)
+SELECT role_id, 'head', 'System Administrator', 'System Administrator',
+       '$2b$10$62zPICQwS/4sIIG9H2riNO17HW8cVdRtqGPgfAdhCabjvM4N32sQ.', 1
+  FROM roles WHERE role_code = 'HEAD';
+
 -- role -> permission matrix
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.role_id, p.permission_id FROM roles r JOIN permissions p
@@ -462,7 +475,7 @@ WHERE (r.role_code = 'HEAD' AND p.permission_code <> 'count.submit')
         'discrepancy.view','discrepancy.resolve','counter.issue','counter.reset.request','counter.reset.authorize',
         'report.view','audit.view','document.generate'))
    OR (r.role_code = 'ACCOUNTANT' AND p.permission_code IN (
-        'dashboard.view','location.view','material.view',
+        'dashboard.view','location.view','material.view','material.import',
         'session.view','session.manage','assignment.manage','count.review','recount.manage',
         'discrepancy.view','discrepancy.resolve','counter.issue','counter.reset.request',
         'report.view','document.generate'))

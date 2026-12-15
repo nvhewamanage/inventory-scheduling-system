@@ -38,7 +38,8 @@ app.use('/api', authenticate, [
 ]);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
-// Serve the built frontend in production (frontend/dist), with SPA fallback.
+// In production the API also serves the built app from frontend/dist. Any other path gets
+// index.html, so links into the app still work after a page refresh.
 const web = path.resolve(__dirname, '../../frontend/dist');
 if (fs.existsSync(web)) {
   app.use(express.static(web));
@@ -50,6 +51,6 @@ app.use(errorHandler);
 app.listen(env.port, () => {
   console.log(`CPSTL IMS API listening on http://localhost:${env.port}`);
   startScheduler(env.schedulerIntervalSeconds);
-  // Open stock counts planned before walking order existed get numbered once, so screens and saved splits agree.
+  // Puts open stock counts in walking order (e.g. those planned before it existed). Counts already in order don't change.
   resequenceOpenSessions().catch((e) => console.error('[startup] walking order', e));
 });

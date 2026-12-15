@@ -66,7 +66,7 @@ export function qs(params: Record<string, unknown>) {
   return s ? `?${s}` : '';
 }
 
-/** Authenticated file download (xlsx/pdf) that keeps the server's filename. */
+/** Downloads a file (Excel or PDF) with the user's login, keeping the file name the server gives it. */
 export async function download(path: string, fallbackName = 'download') {
   const res = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${tokenStore.get() ?? ''}` } });
   if (!res.ok) {

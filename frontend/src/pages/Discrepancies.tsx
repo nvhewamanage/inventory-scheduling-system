@@ -25,7 +25,7 @@ export default function Discrepancies() {
   );
 }
 
-// ------------------------------------------------------------------ discrepancies
+// --- Discrepancies ---
 /** The four stages a discrepancy goes through, in plain words. Each tile is also the filter. */
 const STAGES: { key: Status; label: string; hint: string; icon: ReactNode; tone: string }[] = [
   { key: 'OPEN', label: 'Needs a decision', hint: 'Keep the book balance or propose a new one', icon: <AlertTriangle className="disc-tile-icon" />, tone: 'is-critical' },
@@ -149,7 +149,7 @@ function DiscrepancyList({ initial }: { initial: string | null }) {
   );
 }
 
-// ------------------------------------------------------------------ stock adjustments
+// --- Stock adjustments ---
 function AdjustmentHistory() {
   const [decision, setDecision] = useState('');
   const { data, isLoading } = useQuery({ queryKey: ['approvals', 'history', decision], queryFn: () => api.get<any[]>(`/approvals${qs({ decision })}`) });

@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import './ui.css';
 
-// ------------------------------------------------------------------ Button
+// --- Button ---
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'accent';
 export function Button({
   variant = 'primary', size = 'md', loading, icon, className, children, disabled, ...rest
@@ -26,7 +26,7 @@ export function Button({
   );
 }
 
-// ------------------------------------------------------------------ Form controls
+// --- Form controls ---
 export function Field({ label, hint, error, children, className }: { label?: ReactNode; hint?: ReactNode; error?: string; children: ReactNode; className?: string }) {
   return (
     <label className={clsx('field', className)}>
@@ -76,7 +76,7 @@ export function Segmented<T extends string>({ options, value, onChange, classNam
   );
 }
 
-// ------------------------------------------------------------------ Card / Page
+// --- Card / Page ---
 export function Card({ title, subtitle, actions, children, className, bodyClass, padded = true, icon }: {
   title?: ReactNode; subtitle?: ReactNode; actions?: ReactNode; children?: ReactNode; className?: string; bodyClass?: string; padded?: boolean; icon?: ReactNode;
 }) {
@@ -123,7 +123,7 @@ export function SectionTitle({ children, actions }: { children: ReactNode; actio
   );
 }
 
-// ------------------------------------------------------------------ Stat tile
+// --- Stat tile ---
 export function Stat({ label, value, unit, sub, tone = 'default', icon, to, chip, visual }: {
   label: string; value: ReactNode; unit?: string; sub?: ReactNode; tone?: 'default' | 'good' | 'warning' | 'critical' | 'brand'; icon?: ReactNode; to?: string; chip?: ReactNode; visual?: ReactNode;
 }) {
@@ -147,7 +147,7 @@ export function Stat({ label, value, unit, sub, tone = 'default', icon, to, chip
   return to ? <Link to={to} className="block">{body}</Link> : body;
 }
 
-// ------------------------------------------------------------------ Status pill (always labelled)
+// --- Status pill (always labelled) ---
 type Tone = 'neutral' | 'info' | 'good' | 'warning' | 'serious' | 'critical' | 'violet';
 const STATUS: Record<string, [Tone, string]> = {
   ACTIVE: ['info', 'Active'], DRAFT: ['neutral', 'Draft'], REVIEW: ['violet', 'In review'], CLOSED: ['good', 'Closed'], CANCELLED: ['neutral', 'Cancelled'],
@@ -179,7 +179,7 @@ export function Badge({ children, tone = 'neutral', className }: { children: Rea
 
 export const Dot = ({ color }: { color: string }) => <span className="dot" style={{ background: color }} />;
 
-// ------------------------------------------------------------------ Progress
+// --- Progress ---
 export function Progress({ value, max = 100, tone = 'brand', className }: { value: number; max?: number; tone?: 'brand' | 'good' | 'ink'; className?: string }) {
   const p = max ? Math.min(100, (value / max) * 100) : 0;
   return (
@@ -189,7 +189,7 @@ export function Progress({ value, max = 100, tone = 'brand', className }: { valu
   );
 }
 
-// ------------------------------------------------------------------ States
+// --- States ---
 export function Spinner({ className }: { className?: string }) {
   return <Loader2 className={clsx('spinner', className)} />;
 }
@@ -231,7 +231,7 @@ export function Notice({ tone = 'info', children, icon }: { tone?: 'info' | 'war
   );
 }
 
-// ------------------------------------------------------------------ Modal
+// --- Modal ---
 export function Modal({ open, onClose, title, description, children, footer, size = 'md' }: {
   open: boolean; onClose: () => void; title: ReactNode; description?: ReactNode; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
 }) {
@@ -272,7 +272,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   );
 }
 
-// ------------------------------------------------------------------ Tabs
+// --- Tabs ---
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key: T; label: ReactNode; count?: number }[]; value: T; onChange: (k: T) => void }) {
   return (
     <div className="tabs scroll-thin">
@@ -290,7 +290,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key:
   );
 }
 
-// ------------------------------------------------------------------ Pagination
+// --- Pagination ---
 export function Pager({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (p: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
@@ -307,7 +307,7 @@ export function Pager({ page, pageSize, total, onPage }: { page: number; pageSiz
   );
 }
 
-// ------------------------------------------------------------------ Toasts
+// --- Toasts ---
 interface Toast { id: number; tone: 'good' | 'critical' | 'info'; title: string; body?: string }
 const ToastCtx = createContext<(t: Omit<Toast, 'id'>) => void>(() => {});
 
@@ -345,7 +345,7 @@ export function useToast() {
   };
 }
 
-// ------------------------------------------------------------------ Confirm with reason
+// --- Confirm with reason ---
 export function ConfirmDialog({ open, onClose, onConfirm, title, description, confirmLabel = 'Confirm', danger, requireReason, reasonLabel = 'Reason', loading, children }: {
   open: boolean; onClose: () => void; onConfirm: (reason: string) => void; title: string; description?: ReactNode; confirmLabel?: string;
   danger?: boolean; requireReason?: boolean; reasonLabel?: string; loading?: boolean; children?: ReactNode;
@@ -387,7 +387,7 @@ export function SecretReveal({ username, password }: { username: string; passwor
   );
 }
 
-// ------------------------------------------------------------------ Drawer (right-side detail panel)
+// --- Drawer (right-side detail panel) ---
 export function Drawer({ open, onClose, title, subtitle, children, footer, width = 'max-w-xl' }: {
   open: boolean; onClose: () => void; title: ReactNode; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode; width?: string;
 }) {
@@ -426,7 +426,7 @@ export function DetailList({ rows }: { rows: [ReactNode, ReactNode][] }) {
   );
 }
 
-// ------------------------------------------------------------------ Default password (new accounts and resets)
+// --- Default password (new accounts and resets) ---
 /** Every new account (and every reset) starts with the shared default password from Settings. */
 export function useDefaultPassword() {
   return useQuery({ queryKey: ['default-password'], queryFn: () => api.get<{ password: string }>('/default-password'), staleTime: 60_000 }).data?.password;

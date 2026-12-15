@@ -7,6 +7,7 @@ import { getConfig } from '../utils/config';
 import { badRequest, notFound, paging, parse, str } from '../utils/http';
 import { MATERIAL_PDF_COLUMNS, materialPdfRows, materialSheetXlsx, SheetRow, tablePdf } from '../utils/sheets';
 import * as wf from '../services/workflow';
+import { cleanRackBin } from '../utils/walkOrder';
 
 const r = Router();
 const ids = z.array(z.number().int().positive()).min(1).max(5000);
@@ -44,7 +45,7 @@ const STATS = `
 
 const num = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v === null ? 0 : Number(v)]));
 
-// ------------------------------------------------------------------ sessions
+// --- Sessions ---
 r.get('/sessions', requirePerm('session.view'), async (req, res) => {
   const sc = scopeSql(req.user!, 's.location_id');
   let where = sc.sql;
@@ -185,7 +186,7 @@ r.post('/sessions/:id/cancel', requirePerm('session.close'), async (req, res) =>
   res.json({ ok: true });
 });
 
-// ------------------------------------------------------------------ session items
+// --- Session items ---
 const ITEM_COLS = `
   si.session_item_id AS id, si.stock_record_id AS stockRecordId, si.seq_no AS seqNo, si.item_status AS status, si.attempts,
   si.book_qty AS bookQty, si.unit_price AS unitPrice, si.final_qty AS finalQty, si.verified_at AS verifiedAt,
@@ -293,7 +294,7 @@ r.get('/session-items/:id/history', requirePerm('session.view'), async (req, res
   res.json({ item: it, counts, recounts, approvals, discrepancy: disc });
 });
 
-// ------------------------------------------------------------------ count sheet (CPSTL layout)
+// --- Count sheet (CPSTL layout) ---
 r.get('/sessions/:id/sheet', requirePerm('session.view'), async (req, res) => {
   const id = Number(req.params.id);
   const s = await loadSession(req, id);
@@ -314,12 +315,13 @@ r.get('/sessions/:id/sheet', requirePerm('session.view'), async (req, res) => {
       short: blank || last === null ? null : Number(x.bookQty) - Number(last),
     };
   });
-  // A Counter's sheet says which stretch of the store it covers, e.g. "AS-00016: 28-K-A-B → 30-K-B-C (45 items)".
+  // A Counter's sheet says which stretch of the store it covers, e.g. "AS-00016: 28-K-A-B to 30-K-B-C (45 items)".
+  // (Plain "to", not an arrow: the PDF font has no arrow character.)
   let part = '';
   if (req.query.assignmentId) {
     const a = await one<any>('SELECT assignment_code FROM count_assignments WHERE assignment_id = ? AND session_id = ?', [Number(req.query.assignmentId), id]);
-    const located = sheet.filter((x) => x.rackBin);
-    const range = located.length ? `${located[0].rackBin} → ${located[located.length - 1].rackBin}` : 'Unlocated only';
+    const located = sheet.filter((x) => cleanRackBin(x.rackBin));
+    const range = located.length ? `${located[0].rackBin} to ${located[located.length - 1].rackBin}` : 'Unlocated only';
     const unlocated = sheet.length - located.length;
     part = ` · ${a?.assignment_code ?? 'Assignment'}: ${range} (${sheet.length} items${unlocated ? `, ${unlocated} unlocated` : ''})`;
   }
@@ -339,7 +341,7 @@ r.get('/sessions/:id/sheet', requirePerm('session.view'), async (req, res) => {
   res.send(materialSheetXlsx(sheet, title, blank && cfg.blind_count, true));
 });
 
-// ------------------------------------------------------------------ assignments
+// --- Assignments ---
 const assignmentSchema = z.object({
   counterId: z.number().int(),
   sessionItemIds: ids,
@@ -409,7 +411,7 @@ r.post('/assignments/:id/cancel', requirePerm('assignment.manage'), async (req, 
   res.json({ ok: true });
 });
 
-// ------------------------------------------------------------------ review / recount / discrepancy / approvals
+// --- Review / recount / discrepancy / approvals ---
 r.post('/review/verify', requirePerm('count.review'), async (req, res) => {
   const b = parse(z.object({ sessionItemIds: ids }), req.body);
   res.json(await wf.verifyItems(req.user!, b.sessionItemIds));

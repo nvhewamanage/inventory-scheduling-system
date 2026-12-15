@@ -42,8 +42,8 @@ export const UNLOCATED_HEADING = 'Unlocated: no Rack & Bin. Find these in the st
  * without a Rack & Bin, if every row after it has none either. -1 when there is no such tail.
  */
 export function unlocatedStart(rows: SheetRow[]): number {
-  const i = rows.findIndex((r) => !r.rackBin);
-  return i >= 0 && rows.slice(i).every((r) => !r.rackBin) ? i : -1;
+  const i = rows.findIndex((r) => !cleanRackBin(r.rackBin));
+  return i >= 0 && rows.slice(i).every((r) => !cleanRackBin(r.rackBin)) ? i : -1;
 }
 
 /**
@@ -75,7 +75,7 @@ export function materialSheetXlsx(rows: SheetRow[], title?: string, blind = fals
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
 }
 
-/** Generic table → xlsx (reports). */
+/** Any table as an .xlsx file (used by the reports). */
 export function tableXlsx(sheetName: string, columns: { key: string; label: string }[], rows: Record<string, unknown>[]): Buffer {
   const aoa = [columns.map((c) => c.label), ...rows.map((r) => columns.map((c) => (r[c.key] ?? '') as any))];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -184,7 +184,7 @@ export const materialPdfRows = (rows: SheetRow[], blind = false, unlocatedHeadin
   return out;
 };
 
-// ------------------------------------------------------------------ import
+// --- Import ---
 export interface ImportedRow {
   rowNo: number;
   serNo: number | null;
@@ -236,6 +236,7 @@ export function parseMaterialWorkbook(buf: Buffer, opts: { storeKnown?: boolean 
   };
   const rows: ImportedRow[] = [];
   const errors: { rowNo: number; message: string }[] = [];
+  const noCodeSeen = new Map<string, number>();
   for (let r = headerIdx + 1; r < raw.length; r++) {
     const line = raw[r];
     const get = (k: keyof ImportedRow) => (cols[k] !== undefined ? String(line[cols[k]!] ?? '').trim() : '');
@@ -252,10 +253,19 @@ export function parseMaterialWorkbook(buf: Buffer, opts: { storeKnown?: boolean 
     if (isNaN(book)) { errors.push({ rowNo, message: `Book Balance is not a number` }); continue; }
     if (isNaN(price)) { errors.push({ rowNo, message: `Unit Price is not a number` }); continue; }
     const ser = toNum(get('serNo'));
+    const desc = description || '(no description)';
+    let matCode = code;
+    if (!code) {
+      // Rows without a material number are told apart by description and Rack & Bin
+      matCode = noCodeFor(desc, rackBin);
+      const first = noCodeSeen.get(matCode);
+      if (first) { errors.push({ rowNo, message: `Same description and Rack & Bin as row ${first}, and no material number. Add a material number to one of them.` }); continue; }
+      noCodeSeen.set(matCode, rowNo);
+    }
     rows.push({
       rowNo, serNo: isNaN(ser) || get('serNo') === '' ? null : ser,
-      matCode: code || noCodeFor(description, `${get('plant')}|${get('sloc')}|${rackBin}`),
-      description: description || '(no description)', unit: get('unit') || 'EA',
+      matCode,
+      description: desc, unit: get('unit') || 'EA',
       plant: get('plant'), sloc: get('sloc'), rackBin,
       bookBalance: book || 0, unitPrice: price || 0,
     });

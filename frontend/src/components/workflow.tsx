@@ -55,7 +55,7 @@ export function useRefreshWorkflow() {
   return () => queryKeysToRefresh.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 }
 
-// ------------------------------------------------------------------ Assignment builder
+// --- Assignment builder ---
 export function AssignmentBuilder({ open, onClose, sessionId, type }: { open: boolean; onClose: () => void; sessionId: number; type: 'FIRST' | 'RECOUNT' }) {
   const toast = useToast();
   const refresh = useRefreshWorkflow();
@@ -106,7 +106,7 @@ export function AssignmentBuilder({ open, onClose, sessionId, type }: { open: bo
     return g;
   }, [rows]);
 
-  // previous counters of selected recount items are ineligible
+  // a Counter who already counted one of the selected recount items can't be picked
   const prevBySessionItem = useMemo(() => new Map((recounts.data ?? []).map((r) => [r.sessionItemId, (r.previousCounters ?? '').split(',')])), [recounts.data]);
   const excluded = useMemo(() => {
     const s = new Set<string>();
@@ -241,7 +241,7 @@ export function AssignmentBuilder({ open, onClose, sessionId, type }: { open: bo
   );
 }
 
-// ------------------------------------------------------------------ Divide the list evenly among Counters
+// --- Divide the list evenly among Counters ---
 /** Same split as the server: consecutive blocks in Rack & Bin order, sizes differ by at most one. */
 export function splitEvenly<T>(list: T[], parts: number): T[][] {
   if (parts <= 0) return [];
@@ -403,7 +403,7 @@ export function SplitAssignmentModal({ open, onClose, sessionId }: { open: boole
   );
 }
 
-// ------------------------------------------------------------------ Item history
+// --- Item history ---
 export function ItemHistoryModal({ itemId, onClose }: { itemId: number | null; onClose: () => void }) {
   const { data, isLoading } = useQuery({ queryKey: ['session-items', 'history', itemId], queryFn: () => api.get<any>(`/session-items/${itemId}/history`), enabled: !!itemId });
   const it = data?.item;
@@ -471,7 +471,7 @@ export function ItemHistoryModal({ itemId, onClose }: { itemId: number | null; o
   );
 }
 
-// ------------------------------------------------------------------ Resolve discrepancy
+// --- Resolve discrepancy ---
 type Decision = 'RECOUNT' | 'PROPOSE_ADJUSTMENT' | 'ACCEPT_BOOK';
 
 /**
@@ -546,7 +546,7 @@ export function ResolveModal({ disc, onClose }: { disc: any | null; onClose: () 
   );
 }
 
-// ------------------------------------------------------------------ Request recount
+// --- Request recount ---
 export function RecountModal({ items, onClose, maxAttempts }: { items: any[] | null; onClose: () => void; maxAttempts?: number }) {
   const toast = useToast();
   const refresh = useRefreshWorkflow();

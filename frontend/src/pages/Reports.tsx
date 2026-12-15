@@ -55,7 +55,7 @@ export default function Reports() {
   );
 }
 
-// ------------------------------------------------------------------ one report
+// --- One report ---
 type Period = 'all' | 'month' | '30' | '90' | 'custom';
 const PERIODS: { key: Period; label: string }[] = [
   { key: 'all', label: 'All time' }, { key: 'month', label: 'This month' }, { key: '30', label: 'Last 30 days' }, { key: '90', label: 'Last 3 months' }, { key: 'custom', label: 'Choose dates…' },
